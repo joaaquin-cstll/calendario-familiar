@@ -217,6 +217,63 @@ dialog::backdrop {
     margin: .3rem 0 0
 }
 
+.av {
+    width: 1.4rem;
+    height: 1.4rem;
+    border-radius: 50%;
+    object-fit: cover;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #fff;
+    color: #1E2B2F;
+    font-size: .75rem;
+    font-weight: 800;
+    border: 2px solid transparent;
+    vertical-align: middle
+}
+
+.ev {
+    display: flex;
+    gap: .35rem;
+    align-items: flex-start;
+    padding: 2px 4px;
+    white-space: normal;
+    line-height: 1.2
+}
+
+.ev small {
+    display: block;
+    opacity: .85;
+    font-size: .75rem
+}
+
+#who {
+    display: flex;
+    align-items: center;
+    gap: .5rem
+}
+
+#legend .av {
+    width: 1.8rem;
+    height: 1.8rem;
+    font-size: .9rem
+}
+
+#pdlg #pprev .av {
+    width: 5rem;
+    height: 5rem;
+    font-size: 2rem
+}
+
+#pdlg input[type=color] {
+    width: 5rem;
+    height: 3rem;
+    padding: .2rem;
+    cursor: pointer
+}
+
 @media(max-width:600px) {
     #cal .fc-toolbar {
         flex-direction: column;

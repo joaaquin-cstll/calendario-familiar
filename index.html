@@ -29,7 +29,7 @@
     <h1>Calendario familiar</h1>
     <div>
       <button id="new">+ Nuevo evento</button>
-      <span id="who"></span>
+      <button class="sec" id="who" title="Cambiar mi color y mi foto"></button>
       <button class="sec" id="out">Salir</button>
     </div>
   </header>
@@ -62,21 +62,42 @@
   </form>
 </dialog>
 
+<dialog id="pdlg">
+  <h1>Mi perfil</h1>
+  <div id="pprev"></div>
+  <label for="pcolor">Mi color en el calendario</label>
+  <input id="pcolor" type="color">
+  <label for="pfile">Foto de perfil (opcional)</label>
+  <input id="pfile" type="file" accept="image/*">
+  <p class="msg" id="perr" role="alert"></p>
+  <div class="actions">
+    <button type="button" id="psave">Guardar</button>
+    <button type="button" class="sec" id="pcancel">Cerrar</button>
+  </div>
+</dialog>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/locales-all.global.min.js"></script>
 <script>
-// ====== CONFIGURACIÓN: pega aquí los datos de tu proyecto de Supabase ======
+// ====== CONFIGURACIÓN de Supabase ======
 const SUPABASE_URL = 'https://vksaufzxnuydpahfeilg.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_Dozxwnhs_pyhN8bb5PNvaA_qNg5PzxD';
-// ==========================================================================
+// =======================================
 
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = s => document.querySelector(s);
-const f = $('#f'), dlg = $('#dlg');
+const f = $('#f'), dlg = $('#dlg'), pdlg = $('#pdlg');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mail = u => u + '@familia-calendario.app';
 const clean = u => u.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9._]/g, '');
+// Foto de perfil, o la inicial del nombre si no hay foto
+const av = p => p?.avatar_url
+  ? `<img class="av" src="${esc(p.avatar_url)}" alt="">`
+  : `<span class="av">${esc((p?.username || '?')[0].toUpperCase())}</span>`;
+// Texto negro o blanco según lo claro que sea el color elegido
+const textOn = h => { const n = parseInt(h.slice(1), 16);
+  return (((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000) > 150 ? '#1E2B2F' : '#fff'; };
 let me = null, profiles = {}, cal = null, signup = false, cur = null;
 
 // ---------- Acceso ----------
@@ -109,14 +130,14 @@ async function start() {
   if (!session) return;
   me = session.user.id;
   await loadProfiles();
-  $('#who').textContent = profiles[me]?.username || '';
   cal ? cal.refetchEvents() : initCal();
 }
 async function loadProfiles() {
   const { data } = await db.from('profiles').select('*');
   profiles = Object.fromEntries((data || []).map(p => [p.id, p]));
-  $('#legend').innerHTML = Object.values(profiles)
-    .map(p => `<span><i style="background:${esc(p.color)}"></i>${esc(p.username)}</span>`).join('');
+  $('#who').innerHTML = `${av(profiles[me])} ${esc(profiles[me]?.username || '')}`;
+  $('#legend').innerHTML = Object.values(profiles).map(p =>
+    `<span>${av(p).replace('class="av"', `class="av" style="border-color:${esc(p.color)}"`)}${esc(p.username)}</span>`).join('');
 }
 
 // ---------- Calendario ----------
@@ -128,18 +149,25 @@ function initCal() {
     buttonText: { today: 'Hoy', month: 'Mes', list: 'Lista' },
     dateClick: i => openEv(null, i.dateStr),
     eventClick: i => openEv(i.event),
+    // Cada evento muestra la foto (o inicial) y el nombre de quien lo creó
+    eventContent: a => {
+      const e = a.event.extendedProps, p = profiles[e.user_id];
+      return { html: `<div class="ev">${av(p)}<span>${a.timeText ? esc(a.timeText) + ' ' : ''}<b>${esc(e.titulo)}</b><small>${esc(p?.username || '')}</small></span></div>` };
+    },
     events: async (i, ok, fail) => {
       const { data, error } = await db.from('eventos').select('*')
         .gte('fecha', i.startStr.slice(0, 10)).lte('fecha', i.endStr.slice(0, 10));
       if (error) return fail(error);
       if (data.some(e => !profiles[e.user_id])) await loadProfiles();
-      ok(data.map(e => ({
-        id: e.id, title: e.titulo, allDay: !e.hora_inicio,
-        start: e.hora_inicio ? `${e.fecha}T${e.hora_inicio}` : e.fecha,
-        end: e.hora_inicio && e.hora_fin ? `${e.fecha}T${e.hora_fin}` : undefined,
-        color: profiles[e.user_id]?.color || '#6C757D',
-        extendedProps: e
-      })));
+      ok(data.map(e => {
+        const c = profiles[e.user_id]?.color || '#6C757D';
+        return {
+          id: e.id, title: e.titulo, allDay: !e.hora_inicio,
+          start: e.hora_inicio ? `${e.fecha}T${e.hora_inicio}` : e.fecha,
+          end: e.hora_inicio && e.hora_fin ? `${e.fecha}T${e.hora_fin}` : undefined,
+          color: c, textColor: textOn(c), extendedProps: e
+        };
+      }));
     }
   });
   cal.render();
@@ -162,7 +190,7 @@ function openEv(ev, date) {
   $('#save').hidden = !mine;
   $('#del').hidden = !(ev && mine);
   $('#ferr').textContent = '';
-  $('#by').textContent = ev ? `Creado por ${profiles[e.user_id]?.username || 'alguien de la familia'}` : '';
+  $('#by').innerHTML = ev ? `${av(profiles[e.user_id])} Creado por <b>${esc(profiles[e.user_id]?.username || 'alguien de la familia')}</b>` : '';
   $('#dlgTitle').textContent = !ev ? 'Nuevo evento' : mine ? 'Editar evento' : 'Evento';
   dlg.showModal();
 }
@@ -178,15 +206,52 @@ f.onsubmit = async e => {
   if (v.hora_fin && !v.hora_inicio) return err('Si pones hora de fin, pon también la de inicio.');
   if (v.hora_fin && v.hora_fin < v.hora_inicio) return err('La hora de fin no puede ser anterior a la de inicio.');
   const r = cur ? await db.from('eventos').update(v).eq('id', cur) : await db.from('eventos').insert(v);
-  if (r.error) return err('No se pudo guardar. Inténtalo de nuevo.');
+  if (r.error) return err('No se pudo guardar: ' + r.error.message);
   dlg.close(); cal.refetchEvents();
 };
 
 $('#del').onclick = async () => {
   if (!confirm('¿Borrar este evento?')) return;
   const { error } = await db.from('eventos').delete().eq('id', cur);
-  if (error) return $('#ferr').textContent = 'No se pudo borrar. Inténtalo de nuevo.';
+  if (error) return $('#ferr').textContent = 'No se pudo borrar: ' + error.message;
   dlg.close(); cal.refetchEvents();
+};
+
+// ---------- Mi perfil (color y foto) ----------
+$('#who').onclick = () => {
+  $('#pcolor').value = profiles[me]?.color || '#1F6F78';
+  $('#pprev').innerHTML = av(profiles[me]);
+  $('#pfile').value = '';
+  $('#perr').textContent = '';
+  pdlg.showModal();
+};
+$('#pcancel').onclick = () => pdlg.close();
+$('#pfile').onchange = e => {
+  const x = e.target.files[0];
+  if (x) $('#pprev').innerHTML = `<img class="av" src="${URL.createObjectURL(x)}" alt="">`;
+};
+// Recorta la foto en cuadrado y la reduce a 160x160 para que pese poco
+async function shrink(file) {
+  const b = await createImageBitmap(file), s = Math.min(b.width, b.height);
+  const c = document.createElement('canvas'); c.width = c.height = 160;
+  c.getContext('2d').drawImage(b, (b.width - s) / 2, (b.height - s) / 2, s, s, 0, 0, 160, 160);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+}
+$('#psave').onclick = async () => {
+  const err = t => $('#perr').textContent = t;
+  const upd = { color: $('#pcolor').value };
+  const file = $('#pfile').files[0];
+  if (file) {
+    try {
+      const path = me + '.jpg';
+      const up = await db.storage.from('avatares').upload(path, await shrink(file), { upsert: true, contentType: 'image/jpeg' });
+      if (up.error) throw up.error;
+      upd.avatar_url = db.storage.from('avatares').getPublicUrl(path).data.publicUrl + '?v=' + Date.now();
+    } catch (x) { return err('No se pudo subir la foto: ' + x.message); }
+  }
+  const { error } = await db.from('profiles').update(upd).eq('id', me);
+  if (error) return err('No se pudo guardar: ' + error.message);
+  pdlg.close(); await loadProfiles(); cal.refetchEvents();
 };
 
 start();
