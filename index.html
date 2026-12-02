@@ -36,6 +36,7 @@
     <div class="brand"><span class="logo"></span><h1>Calendario familiar</h1></div>
     <div class="bar">
       <button id="new">+ Nuevo evento</button>
+      <button class="sec" id="newb">🎂 Añadir cumpleaños</button>
       <button class="sec" id="who" title="Cambiar mi color y mi foto"></button>
       <button class="sec" id="out">Salir</button>
     </div>
@@ -69,6 +70,24 @@
   </form>
 </dialog>
 
+<dialog id="bdlg">
+  <form id="bf">
+    <h1 id="bTitle"></h1>
+    <label for="bnombre">¿De quién es?</label>
+    <input id="bnombre" name="bnombre" maxlength="60" required>
+    <label for="bfecha">Fecha de nacimiento</label>
+    <input id="bfecha" name="bfecha" type="date" required>
+    <label class="chk"><input id="bsinanio" name="bsinanio" type="checkbox"> No guardar el año (no se mostrará la edad)</label>
+    <p class="hint">Si no sabes el año, pon uno cualquiera y marca la casilla.</p>
+    <p class="msg" id="berr" role="alert"></p>
+    <div class="actions">
+      <button type="submit" id="bsave">Guardar</button>
+      <button type="button" class="sec" id="bcancel">Cerrar</button>
+      <button type="button" class="danger push" id="bdel">Borrar</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="pdlg">
   <h1>Mi perfil</h1>
   <div id="pprev"></div>
@@ -77,6 +96,9 @@
   <label for="pfile">Foto de perfil (opcional)</label>
   <input id="pfile" type="file" accept="image/*">
   <button type="button" class="sec small" id="prem">Quitar mi foto</button>
+  <label>Recordatorios por Telegram</label>
+  <p class="hint" id="tgstate"></p>
+  <button type="button" class="sec small" id="tgbtn" hidden></button>
   <p class="msg" id="perr" role="alert"></p>
   <div class="actions">
     <button type="button" id="psave">Guardar</button>
@@ -91,6 +113,7 @@
 // ====== CONFIGURACIÓN de Supabase ======
 const SUPABASE_URL = 'https://vksaufzxnuydpahfeilg.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_Dozxwnhs_pyhN8bb5PNvaA_qNg5PzxD';
+const TELEGRAM_BOT = 'fcastillosbot'; // sin la @
 // =======================================
 
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -156,10 +179,11 @@ function initCal() {
     headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,listMonth' },
     buttonText: { today: 'Hoy', month: 'Mes', list: 'Lista' },
     dateClick: i => openEv(null, i.dateStr),
-    eventClick: i => openEv(i.event),
+    eventClick: i => i.event.extendedProps.tipo === 'cumple' ? openBd(i.event) : openEv(i.event),
     // Cada evento muestra la foto (o inicial) y el nombre de quien lo creó
     eventContent: a => {
       const e = a.event.extendedProps, p = profiles[e.user_id];
+      if (e.tipo === 'cumple') return { html: `<div class="ev"><span class="av">🎂</span><span><b>${esc(e.nombre)}</b><small>${e.edad ? 'cumple ' + e.edad : 'cumpleaños'}</small></span></div>` };
       return { html: `<div class="ev">${av(p)}<span>${a.timeText ? esc(a.timeText) + ' ' : ''}<b>${esc(e.titulo)}</b><small>${esc(p?.username || '')}</small></span></div>` };
     },
     events: async (i, ok, fail) => {
@@ -167,7 +191,7 @@ function initCal() {
         .gte('fecha', i.startStr.slice(0, 10)).lte('fecha', i.endStr.slice(0, 10));
       if (error) return fail(error);
       if (data.some(e => !profiles[e.user_id])) await loadProfiles();
-      ok(data.map(e => {
+      const evs = data.map(e => {
         const c = profiles[e.user_id]?.color || '#6C757D';
         return {
           id: e.id, title: e.titulo, allDay: !e.hora_inicio,
@@ -175,7 +199,8 @@ function initCal() {
           end: e.hora_inicio && e.hora_fin ? `${e.fecha}T${e.hora_fin}` : undefined,
           color: c, textColor: textOn(c), extendedProps: e
         };
-      }));
+      });
+      ok(evs.concat(await cumples(i)));
     }
   });
   cal.render();
@@ -225,6 +250,54 @@ $('#del').onclick = async () => {
   dlg.close(); cal.refetchEvents();
 };
 
+// ---------- Cumpleaños (se repiten cada año) ----------
+async function cumples(i) {
+  const { data } = await db.from('cumpleanos').select('*');
+  const y0 = +i.startStr.slice(0, 4), y1 = +i.endStr.slice(0, 4), out = [];
+  for (const b of data || []) for (let y = y0; y <= y1; y++) {
+    const leap = y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
+    const d = b.mes === 2 && b.dia === 29 && !leap ? 28 : b.dia;
+    out.push({
+      id: `c${b.id}-${y}`, title: b.nombre, allDay: true,
+      start: `${y}-${String(b.mes).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
+      color: '#FFD0E0', textColor: '#221F3B',
+      extendedProps: { ...b, tipo: 'cumple', edad: b.anio ? y - b.anio : null }
+    });
+  }
+  return out;
+}
+const bf = $('#bf'), bdlg = $('#bdlg');
+let bcur = null;
+$('#newb').onclick = () => openBd(null);
+$('#bcancel').onclick = () => bdlg.close();
+function openBd(ev) {
+  const b = ev ? ev.extendedProps : {}, mine = !ev || b.user_id === me;
+  bcur = ev ? b.id : null;
+  bf.bnombre.value = b.nombre || '';
+  bf.bfecha.value = ev ? `${b.anio || 2000}-${String(b.mes).padStart(2, '0')}-${String(b.dia).padStart(2, '0')}` : '';
+  bf.bsinanio.checked = ev ? !b.anio : false;
+  [...bf.elements].forEach(x => { if (x.name) x.disabled = !mine; });
+  $('#bsave').hidden = !mine;
+  $('#bdel').hidden = !(ev && mine);
+  $('#berr').textContent = '';
+  $('#bTitle').textContent = !ev ? 'Añadir cumpleaños' : mine ? 'Editar cumpleaños' : 'Cumpleaños';
+  bdlg.showModal();
+}
+bf.onsubmit = async e => {
+  e.preventDefault();
+  const [y, m, d] = bf.bfecha.value.split('-').map(Number);
+  const v = { nombre: bf.bnombre.value.trim(), mes: m, dia: d, anio: bf.bsinanio.checked ? null : y };
+  const r = bcur ? await db.from('cumpleanos').update(v).eq('id', bcur) : await db.from('cumpleanos').insert(v);
+  if (r.error) return $('#berr').textContent = 'No se pudo guardar: ' + r.error.message;
+  bdlg.close(); cal.refetchEvents();
+};
+$('#bdel').onclick = async () => {
+  if (!confirm('¿Borrar este cumpleaños?')) return;
+  const { error } = await db.from('cumpleanos').delete().eq('id', bcur);
+  if (error) return $('#berr').textContent = 'No se pudo borrar: ' + error.message;
+  bdlg.close(); cal.refetchEvents();
+};
+
 // ---------- Mi perfil (color y foto) ----------
 $('#who').onclick = () => {
   $('#pcolor').value = profiles[me]?.color || '#1F6F78';
@@ -232,6 +305,7 @@ $('#who').onclick = () => {
   $('#pfile').value = '';
   $('#perr').textContent = '';
   $('#prem').hidden = !profiles[me]?.avatar_url;
+  tgStatus();
   pdlg.showModal();
 };
 $('#pcancel').onclick = () => pdlg.close();
@@ -270,6 +344,27 @@ $('#prem').onclick = async () => {
   $('#pfile').value = '';
   pdlg.close(); await loadProfiles(); cal.refetchEvents();
 };
+// ---------- Telegram ----------
+let tgOn = false;
+async function tgStatus() {
+  $('#tgbtn').hidden = true;
+  $('#tgstate').textContent = 'Comprobando…';
+  const { data } = await db.from('telegram').select('chat_id').maybeSingle();
+  tgOn = !!data?.chat_id;
+  $('#tgstate').textContent = tgOn
+    ? 'Conectado ✓ Recibirás un aviso cada tarde con lo de mañana.'
+    : 'Recibe en Telegram un aviso la tarde antes de cada evento y cumpleaños.';
+  $('#tgbtn').textContent = tgOn ? 'Desconectar Telegram' : 'Conectar Telegram';
+  $('#tgbtn').hidden = false;
+}
+$('#tgbtn').onclick = async () => {
+  if (tgOn) { await db.from('telegram').delete().eq('user_id', me); return tgStatus(); }
+  let { data } = await db.from('telegram').select('code').maybeSingle();
+  if (!data) data = (await db.from('telegram').insert({ user_id: me }).select('code').single()).data;
+  if (!data) return $('#perr').textContent = 'No se pudo preparar la conexión con Telegram.';
+  location.href = `https://t.me/${TELEGRAM_BOT}?start=${data.code}`;
+};
+
 // El logo muestra el día de hoy
 document.querySelectorAll('.logo').forEach(l => l.textContent = new Date().getDate());
 

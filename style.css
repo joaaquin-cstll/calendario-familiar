@@ -527,3 +527,23 @@ dialog[open] {
         transition: none !important
     }
 }
+
+/* Cumpleaños */
+.chk {
+    display: flex;
+    gap: .6rem;
+    align-items: center;
+    font-weight: 600
+}
+
+.chk input {
+    width: auto;
+    margin: 0;
+    accent-color: var(--accent)
+}
+
+.hint {
+    color: var(--muted);
+    font-size: .9rem;
+    margin: .3rem 0 0
+}
