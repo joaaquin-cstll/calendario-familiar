@@ -2,12 +2,12 @@
 // Guarda la "carcasa" de la app para que se abra al instante (y sin conexión).
 // Los datos (eventos, perfiles...) van SIEMPRE a Supabase por la red: no se guardan aquí.
 // Si cambias algún archivo de la app, sube el número de VERSION.
-const VERSION = 'calendario-v1';
+const VERSION = 'calendario-v2';
 
 const LOCAL = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'img/favicon.png', 'img/logo-completo.png', 'img/logo-icono.png',
-  'img/icon-192.png', 'img/icon-512.png', 'img/apple-touch-icon.png'
+  'img/icon-192.png', 'img/icon-512.png', 'img/icon-maskable-512.png', 'img/apple-touch-icon.png'
 ];
 const CDN = [
   'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;600;700&display=swap',

@@ -230,7 +230,10 @@ function initCal() {
     eventTimeFormat: hora24, slotLabelFormat: hora24,
     slotDuration: '00:30:00', slotLabelInterval: '01:00', scrollTime: '08:00:00',
     nowIndicator: true, expandRows: true,
-    views: { timeGridWeek: { dayHeaderFormat: { weekday: 'short', day: 'numeric' } } },
+    views: {
+      dayGridMonth: { eventDisplay: 'block' },
+      timeGridWeek: { dayHeaderFormat: { weekday: 'short', day: 'numeric' } }
+    },
     // En la semana el calendario tiene altura fija y se desplaza por horas; en mes y lista, a su altura
     datesSet: i => {
       const h = i.view.type === 'timeGridWeek' ? Math.max(480, innerHeight - 280) : 'auto';
@@ -241,7 +244,7 @@ function initCal() {
     // Cada evento muestra la foto (o inicial) y el nombre de quien lo creó
     eventContent: a => {
       const e = a.event.extendedProps, p = profiles[e.user_id];
-      if (e.tipo === 'cumple') return { html: `<div class="ev"><span class="av">🎂</span><span><b>${esc(e.nombre)}</b><small>${e.edad ? 'cumple ' + e.edad : 'cumpleaños'}</small></span></div>` };
+      if (e.tipo === 'cumple') return { html: `<div class="ev"><span class="av">🎂</span><span><b>${esc(e.nombre)}</b><small>${e.edad > 0 ? 'cumple ' + e.edad : 'cumpleaños'}</small></span></div>` };
       return { html: `<div class="ev">${av(p)}<span>${a.timeText ? esc(a.timeText) + ' ' : ''}<b>${esc(e.titulo)}</b><small>${esc(p?.username || '')}</small></span></div>` };
     },
     events: async (i, ok, fail) => {
@@ -299,6 +302,7 @@ f.onsubmit = async e => {
     hora_inicio: f.hi.value || null, hora_fin: f.hf.value || null,
     descripcion: f.desc.value.trim() || null
   };
+  if (!v.titulo) return err('Escribe un título.');
   if (v.hora_fin && !v.hora_inicio) return err('Si pones hora de fin, pon también la de inicio.');
   if (v.hora_fin && v.hora_fin < v.hora_inicio) return err('La hora de fin no puede ser anterior a la de inicio.');
   const r = cur ? await db.from('eventos').update(v).eq('id', cur) : await db.from('eventos').insert(v);
@@ -329,7 +333,7 @@ function cumples(i) {
       id: `c${b.id}-${y}`, title: b.nombre, allDay: true,
       start: `${y}-${String(b.mes).padStart(2, '0')}-${String(diaDe(b, y)).padStart(2, '0')}`,
       color: '#F3C262', textColor: '#3D0A12',
-      extendedProps: { ...b, tipo: 'cumple', edad: b.anio ? y - b.anio : null }
+      extendedProps: { ...b, tipo: 'cumple', edad: b.anio && y > b.anio ? y - b.anio : null }
     });
   }
   return out;
@@ -341,7 +345,7 @@ function proximos(n = 3) {
   return bdays.map(b => {
     let y = y0, ts = Date.UTC(y, b.mes - 1, diaDe(b, y));
     if (ts < hoy) { y++; ts = Date.UTC(y, b.mes - 1, diaDe(b, y)); }
-    return { b, ts, dias: Math.round((ts - hoy) / 864e5), edad: b.anio ? y - b.anio : null };
+    return { b, ts, dias: Math.round((ts - hoy) / 864e5), edad: b.anio && y > b.anio ? y - b.anio : null };
   }).sort((a, c) => a.ts - c.ts || a.b.nombre.localeCompare(c.b.nombre, 'es')).slice(0, n);
 }
 const cuenta = d => d === 0 ? '¡es hoy!' : d === 1 ? 'mañana' : `faltan ${d} días`;
@@ -351,13 +355,14 @@ function renderProximos() {
     const fecha = new Date(x.ts).toLocaleDateString('es', { day: 'numeric', month: 'long', timeZone: 'UTC' });
     return `<li><button type="button" class="nx${x.dias === 0 ? ' hoy' : ''}" data-id="${esc(x.b.id)}">` +
       `<span class="nx-ico" aria-hidden="true">🎂</span>` +
-      `<span class="nx-txt"><b>${esc(x.b.nombre)}</b><small>${fecha}${x.edad ? ' · cumple ' + x.edad + ' años' : ''}</small></span>` +
+      `<span class="nx-txt"><b>${esc(x.b.nombre)}</b><small>${fecha}${x.edad > 0 ? ` · cumple ${x.edad} ${x.edad === 1 ? 'año' : 'años'}` : ''}</small></span>` +
       `<span class="nx-cnt">${cuenta(x.dias)}</span></button></li>`;
   }).join('') : '<li class="nx-empty">Todavía no hay cumpleaños. Añade el primero con «🎂 Añadir cumpleaños».</li>';
 }
 $('#nextList').onclick = e => {
   const el = e.target.closest('.nx');
-  if (el) openBd(bdays.find(b => String(b.id) === el.dataset.id));
+  const b = el && bdays.find(b => String(b.id) === el.dataset.id);
+  if (b) openBd(b);
 };
 // Si la app se queda abierta de un día para otro, se actualiza la cuenta atrás al volver a ella
 document.addEventListener('visibilitychange', () => { if (!document.hidden && me) renderProximos(); });
@@ -383,6 +388,7 @@ bf.onsubmit = async e => {
   e.preventDefault();
   const [y, m, d] = bf.bfecha.value.split('-').map(Number);
   const v = { nombre: bf.bnombre.value.trim(), mes: m, dia: d, anio: bf.bsinanio.checked ? null : y };
+  if (!v.nombre) return $('#berr').textContent = 'Escribe un nombre.';
   const r = bcur ? await db.from('cumpleanos').update(v).eq('id', bcur) : await db.from('cumpleanos').insert(v);
   if (r.error) return $('#berr').textContent = 'No se pudo guardar: ' + r.error.message;
   bdlg.close(); await loadBdays(); refresh();
@@ -453,7 +459,7 @@ $('#install').onclick = async () => {
 };
 // Aviso cuando no hay internet
 const avisoRed = () => $('#offline').hidden = navigator.onLine;
-addEventListener('online', () => { avisoRed(); if (me) { loadBdays(); refresh(); } });
+addEventListener('online', async () => { avisoRed(); if (me) { await loadBdays(); refresh(); } });
 addEventListener('offline', avisoRed);
 avisoRed();
 
