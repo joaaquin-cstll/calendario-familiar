@@ -1,11 +1,13 @@
 :root {
-    --bg: #F2F5F3;
+    --bg: #F4F3FA;
     --card: #fff;
-    --ink: #1E2B2F;
-    --muted: #5F7075;
-    --accent: #1F6F78;
-    --line: #D5DEDB;
-    --danger: #B3261E
+    --ink: #221F3B;
+    --muted: #6B6885;
+    --accent: #5B4BDB;
+    --accent-d: #4638B8;
+    --sun: #FFD35C;
+    --line: #E2DFF0;
+    --danger: #C62F3E
 }
 
 * {
@@ -16,16 +18,23 @@ body {
     margin: 0;
     background: var(--bg);
     color: var(--ink);
-    font: 18px/1.5 Figtree, system-ui, sans-serif
+    font: 17px/1.5 Figtree, system-ui, sans-serif
 }
 
 [hidden] {
     display: none !important
 }
 
+h1,
+h2,
+#cal .fc-toolbar-title {
+    font-family: 'Bricolage Grotesque', Figtree, system-ui, sans-serif;
+    letter-spacing: -.02em
+}
+
 h1 {
     margin: 0;
-    font-size: 1.5rem;
+    font-size: 1.45rem;
     font-weight: 800
 }
 
@@ -35,212 +44,371 @@ textarea {
     font: inherit
 }
 
+:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px
+}
+
+/* Botones */
 button {
     cursor: pointer;
     border: 0;
-    border-radius: 10px;
-    padding: .65rem 1.1rem;
+    border-radius: 999px;
+    padding: .65rem 1.2rem;
     background: var(--accent);
     color: #fff;
-    font-weight: 600
+    font-weight: 700;
+    transition: background .15s, transform .1s
+}
+
+button:hover {
+    background: var(--accent-d)
+}
+
+button:active {
+    transform: scale(.97)
 }
 
 button.sec {
-    background: transparent;
+    background: #fff;
     color: var(--accent);
-    border: 2px solid var(--accent)
+    box-shadow: inset 0 0 0 2px var(--line)
+}
+
+button.sec:hover {
+    background: #EFEDFB
 }
 
 button.link {
     background: none;
     color: var(--accent);
     text-decoration: underline;
-    padding: .3rem
+    padding: .3rem 0;
+    font-weight: 600
+}
+
+button.link:hover {
+    background: none
 }
 
 button.danger {
     background: var(--danger)
 }
 
-:focus-visible {
-    outline: 3px solid #F2A541;
-    outline-offset: 2px
+button.small {
+    padding: .4rem .9rem;
+    font-size: .9rem;
+    margin-top: .7rem
 }
 
+/* Formularios */
 label {
     display: block;
-    font-weight: 600;
-    margin-top: .9rem
+    font-weight: 700;
+    margin-top: 1rem;
+    font-size: .95rem
 }
 
 input,
 textarea {
     width: 100%;
-    padding: .65rem .75rem;
+    margin-top: .3rem;
+    padding: .7rem .9rem;
     border: 2px solid var(--line);
-    border-radius: 10px;
+    border-radius: 12px;
     background: #fff;
     color: var(--ink)
 }
 
+input:focus,
+textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px #5B4BDB26
+}
+
 input:disabled,
 textarea:disabled {
-    background: #EEF2F0;
+    background: #F1F0F8;
     color: var(--ink)
 }
 
-#auth {
-    max-width: 420px;
-    margin: 12vh auto;
-    padding: 2rem;
-    background: var(--card);
-    border-radius: 16px;
-    border: 1px solid var(--line)
-}
-
-#auth p {
-    color: var(--muted);
-    margin: .4rem 0 0
-}
-
-#auth button[type=submit] {
-    width: 100%;
-    margin-top: 1.3rem
+input[type=file] {
+    border-style: dashed;
+    cursor: pointer
 }
 
 .msg {
     color: var(--danger);
-    min-height: 1.5em;
-    margin: .8rem 0 0;
-    font-weight: 600
+    min-height: 1.4em;
+    margin: .7rem 0 0;
+    font-weight: 600;
+    font-size: .95rem
 }
 
+/* Logo con el día de hoy */
+.logo {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: 12px;
+    background: var(--sun);
+    color: var(--ink);
+    font: 800 1.25rem 'Bricolage Grotesque', sans-serif;
+    box-shadow: 0 3px 0 var(--ink)
+}
+
+/* Pantalla de entrada */
+#auth {
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: 1.1fr 1fr
+}
+
+#auth .hero {
+    background: var(--accent);
+    color: #fff;
+    padding: clamp(2rem, 6vw, 5rem);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1.4rem
+}
+
+#auth .hero .logo {
+    width: 3.6rem;
+    height: 3.6rem;
+    font-size: 1.8rem;
+    border-radius: 16px;
+    box-shadow: 0 4px 0 var(--ink)
+}
+
+#auth .hero h2 {
+    font-size: clamp(2rem, 4.6vw, 3.7rem);
+    line-height: 1.04;
+    margin: 0;
+    font-weight: 800;
+    max-width: 14ch
+}
+
+#auth .hero p {
+    color: #E6E2FF;
+    font-size: 1.1rem;
+    max-width: 34ch;
+    margin: 0
+}
+
+#auth .panel {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: 100%;
+    max-width: 480px;
+    margin: auto;
+    padding: clamp(1.5rem, 5vw, 3rem)
+}
+
+#auth .panel h1 {
+    font-size: 1.9rem
+}
+
+#auth .panel>p {
+    color: var(--muted);
+    margin: .3rem 0 0
+}
+
+#auth button[type=submit] {
+    width: 100%;
+    margin-top: 1.2rem;
+    padding: .85rem
+}
+
+/* Cabecera y leyenda */
 header {
     display: flex;
     flex-wrap: wrap;
     gap: .8rem;
     align-items: center;
     justify-content: space-between;
-    padding: 1rem 1.2rem;
+    padding: .8rem clamp(1rem, 3vw, 2rem);
     background: var(--card);
-    border-bottom: 1px solid var(--line)
+    border-bottom: 1px solid var(--line);
+    position: sticky;
+    top: 0;
+    z-index: 5
 }
 
-header div {
+.brand {
+    display: flex;
+    align-items: center;
+    gap: .8rem
+}
+
+.bar {
     display: flex;
     gap: .6rem;
-    align-items: center
+    align-items: center;
+    flex-wrap: wrap
+}
+
+#who {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .3rem 1rem .3rem .35rem
 }
 
 main {
-    max-width: 1100px;
+    max-width: 1150px;
     margin: 0 auto;
-    padding: 1rem
+    padding: 1.2rem clamp(.8rem, 3vw, 2rem) 3rem
 }
 
 #legend {
     display: flex;
     flex-wrap: wrap;
-    gap: .4rem 1.1rem;
-    margin: .2rem 0 1rem;
-    color: var(--muted)
+    gap: .5rem;
+    margin: 0 0 1.1rem
 }
 
 #legend span {
     display: flex;
     align-items: center;
-    gap: .4rem
-}
-
-#legend i {
-    width: .9rem;
-    height: .9rem;
-    border-radius: 50%
-}
-
-#cal {
+    gap: .5rem;
     background: var(--card);
-    padding: .8rem;
-    border-radius: 16px;
-    border: 1px solid var(--line);
-    --fc-border-color: var(--line);
-    --fc-button-bg-color: var(--accent);
-    --fc-button-border-color: var(--accent);
-    --fc-button-hover-bg-color: #185a62;
-    --fc-button-active-bg-color: #144d54;
-    --fc-today-bg-color: #E6F1EF
+    border-radius: 999px;
+    padding: .25rem .95rem .25rem .3rem;
+    font-weight: 600;
+    box-shadow: 0 0 0 1px var(--line)
 }
 
-#cal .fc-event {
-    cursor: pointer;
-    font-size: .85rem
-}
-
-#cal .fc-toolbar-title {
-    font-size: 1.3rem
-}
-
-dialog {
-    border: 0;
-    border-radius: 16px;
-    padding: 1.5rem;
-    width: min(94vw, 460px);
-    color: var(--ink)
-}
-
-dialog::backdrop {
-    background: rgba(20, 35, 40, .5)
-}
-
-.row {
-    display: flex;
-    gap: .8rem
-}
-
-.row>div {
-    flex: 1
-}
-
-.actions {
-    display: flex;
-    gap: .6rem;
-    margin-top: 1.2rem;
-    flex-wrap: wrap
-}
-
-.actions .push {
-    margin-left: auto
-}
-
-#by {
-    color: var(--muted);
-    margin: .3rem 0 0
-}
-
+/* Fotos de perfil (o inicial) */
 .av {
-    width: 1.4rem;
-    height: 1.4rem;
+    width: 1.5rem;
+    height: 1.5rem;
     border-radius: 50%;
     object-fit: cover;
     flex: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    display: inline-grid;
+    place-items: center;
     background: #fff;
-    color: #1E2B2F;
-    font-size: .75rem;
-    font-weight: 800;
+    color: var(--ink);
+    font: 800 .75rem 'Bricolage Grotesque', sans-serif;
     border: 2px solid transparent;
     vertical-align: middle
 }
 
+#legend .av {
+    width: 2rem;
+    height: 2rem;
+    font-size: .9rem;
+    border-width: 3px
+}
+
+#who .av {
+    width: 2rem;
+    height: 2rem;
+    font-size: .9rem;
+    border-color: var(--line)
+}
+
+/* Calendario */
+#cal {
+    background: var(--card);
+    padding: clamp(.6rem, 2vw, 1.4rem);
+    border-radius: 20px;
+    box-shadow: 0 1px 0 var(--line), 0 14px 30px -20px #221F3B66;
+    --fc-border-color: var(--line);
+    --fc-today-bg-color: #FFF1BF;
+    --fc-button-bg-color: var(--accent);
+    --fc-button-border-color: var(--accent);
+    --fc-button-hover-bg-color: var(--accent-d);
+    --fc-button-hover-border-color: var(--accent-d);
+    --fc-button-active-bg-color: var(--accent-d);
+    --fc-button-active-border-color: var(--accent-d);
+    --fc-event-border-color: transparent;
+    --fc-list-event-hover-bg-color: #F4F3FA
+}
+
+#cal .fc-toolbar-title {
+    font-size: 1.6rem;
+    font-weight: 800;
+    text-transform: capitalize
+}
+
+#cal .fc-button {
+    border-radius: 999px;
+    font-weight: 700;
+    text-transform: capitalize;
+    padding: .45rem 1rem
+}
+
+#cal .fc-col-header-cell-cushion {
+    padding: .6rem 0;
+    color: var(--muted);
+    font-weight: 700;
+    text-transform: capitalize
+}
+
+#cal .fc-daygrid-day:hover {
+    background: #F4F3FA;
+    cursor: pointer
+}
+
+#cal .fc-daygrid-day.fc-day-today:hover {
+    background: #FFEBA6
+}
+
+#cal .fc-day-other .fc-daygrid-day-number {
+    opacity: .4
+}
+
+#cal .fc-daygrid-day-number {
+    font-weight: 700;
+    padding: .4rem .6rem
+}
+
+#cal .fc-day-today .fc-daygrid-day-number {
+    background: var(--ink);
+    color: #fff;
+    border-radius: 999px;
+    margin: .3rem;
+    padding: .1rem .6rem
+}
+
+#cal .fc-event {
+    border-radius: 10px;
+    margin: 2px 4px;
+    cursor: pointer;
+    box-shadow: 0 1px 0 #0003
+}
+
+#cal .fc-event:hover {
+    filter: brightness(.94)
+}
+
+#cal .fc-daygrid-event {
+    white-space: normal
+}
+
+#cal .fc-list {
+    border-radius: 14px;
+    overflow: hidden
+}
+
+#cal .fc-list-event-title {
+    font-weight: 600
+}
+
 .ev {
     display: flex;
-    gap: .35rem;
+    gap: .4rem;
     align-items: flex-start;
-    padding: 2px 4px;
-    white-space: normal;
-    line-height: 1.2
+    padding: 3px 5px;
+    line-height: 1.2;
+    font-size: .85rem
 }
 
 .ev small {
@@ -249,40 +417,113 @@ dialog::backdrop {
     font-size: .75rem
 }
 
-#who {
+/* Ventanas emergentes */
+dialog {
+    border: 0;
+    border-radius: 24px;
+    padding: 1.6rem;
+    width: min(94vw, 470px);
+    color: var(--ink);
+    box-shadow: 0 30px 60px -20px #221F3B99
+}
+
+dialog::backdrop {
+    background: #221F3BB3
+}
+
+dialog[open] {
+    animation: pop .18s ease-out
+}
+
+@keyframes pop {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(.98)
+    }
+}
+
+#by {
     display: flex;
     align-items: center;
-    gap: .5rem
+    gap: .5rem;
+    color: var(--muted);
+    margin: .4rem 0 0
 }
 
-#legend .av {
-    width: 1.8rem;
-    height: 1.8rem;
-    font-size: .9rem
+.row {
+    display: flex;
+    gap: .8rem
 }
 
-#pdlg #pprev .av {
-    width: 5rem;
-    height: 5rem;
-    font-size: 2rem
+.row>div {
+    flex: 1;
+    min-width: 0
+}
+
+.actions {
+    display: flex;
+    gap: .6rem;
+    margin-top: 1.3rem;
+    flex-wrap: wrap
+}
+
+.actions .push {
+    margin-left: auto
+}
+
+#pprev {
+    margin: 1rem 0 .2rem
+}
+
+#pprev .av {
+    width: 5.5rem;
+    height: 5.5rem;
+    font-size: 2.2rem;
+    border-width: 4px;
+    border-color: var(--line)
 }
 
 #pdlg input[type=color] {
-    width: 5rem;
+    width: 5.5rem;
     height: 3rem;
     padding: .2rem;
     cursor: pointer
 }
 
+/* Móvil */
+@media(max-width:800px) {
+    #auth {
+        grid-template-columns: 1fr
+    }
+
+    #auth .hero {
+        padding: 2rem 1.5rem;
+        gap: 1rem
+    }
+
+    #auth .hero h2 {
+        font-size: 2rem
+    }
+}
+
 @media(max-width:600px) {
     #cal .fc-toolbar {
         flex-direction: column;
-        gap: .5rem
+        gap: .6rem
+    }
+
+    header {
+        padding: .7rem 1rem
+    }
+
+    h1 {
+        font-size: 1.2rem
     }
 }
 
 @media(prefers-reduced-motion:reduce) {
     * {
+        animation: none !important;
         transition: none !important
     }
 }

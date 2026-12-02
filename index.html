@@ -5,12 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Calendario familiar</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <section id="auth" hidden>
+  <div class="hero">
+    <span class="logo"></span>
+    <h2>Todo lo de la familia, en un solo calendario</h2>
+    <p>Cada uno apunta lo suyo y todos vemos quién hace qué y cuándo.</p>
+  </div>
+  <div class="panel">
   <h1>Calendario familiar</h1>
   <p id="authSub">Entra con tu usuario y contraseña.</p>
   <form id="authForm">
@@ -22,12 +28,13 @@
     <button type="submit" id="authBtn">Entrar</button>
   </form>
   <p><button class="link" id="toggle" type="button">Crear un usuario nuevo</button></p>
+  </div>
 </section>
 
 <div id="app" hidden>
   <header>
-    <h1>Calendario familiar</h1>
-    <div>
+    <div class="brand"><span class="logo"></span><h1>Calendario familiar</h1></div>
+    <div class="bar">
       <button id="new">+ Nuevo evento</button>
       <button class="sec" id="who" title="Cambiar mi color y mi foto"></button>
       <button class="sec" id="out">Salir</button>
@@ -69,6 +76,7 @@
   <input id="pcolor" type="color">
   <label for="pfile">Foto de perfil (opcional)</label>
   <input id="pfile" type="file" accept="image/*">
+  <button type="button" class="sec small" id="prem">Quitar mi foto</button>
   <p class="msg" id="perr" role="alert"></p>
   <div class="actions">
     <button type="button" id="psave">Guardar</button>
@@ -223,6 +231,7 @@ $('#who').onclick = () => {
   $('#pprev').innerHTML = av(profiles[me]);
   $('#pfile').value = '';
   $('#perr').textContent = '';
+  $('#prem').hidden = !profiles[me]?.avatar_url;
   pdlg.showModal();
 };
 $('#pcancel').onclick = () => pdlg.close();
@@ -253,6 +262,16 @@ $('#psave').onclick = async () => {
   if (error) return err('No se pudo guardar: ' + error.message);
   pdlg.close(); await loadProfiles(); cal.refetchEvents();
 };
+
+$('#prem').onclick = async () => {
+  await db.storage.from('avatares').remove([me + '.jpg']);
+  const { error } = await db.from('profiles').update({ avatar_url: null }).eq('id', me);
+  if (error) return $('#perr').textContent = 'No se pudo quitar la foto: ' + error.message;
+  $('#pfile').value = '';
+  pdlg.close(); await loadProfiles(); cal.refetchEvents();
+};
+// El logo muestra el día de hoy
+document.querySelectorAll('.logo').forEach(l => l.textContent = new Date().getDate());
 
 start();
 </script>
