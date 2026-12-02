@@ -53,12 +53,36 @@
   </header>
   <main>
     <div id="offline" role="status" hidden>📴 Sin conexión: ahora mismo no se pueden cargar ni guardar eventos.</div>
-    <section id="next" aria-labelledby="nextTitle">
-      <h2 id="nextTitle">🎂 Próximos cumpleaños</h2>
-      <ol id="nextList"></ol>
+    <nav class="tabs" role="tablist" aria-label="Secciones">
+      <button type="button" class="tab on" id="tabCal" role="tab" aria-selected="true" aria-controls="secCal">📅 Calendario</button>
+      <button type="button" class="tab" id="tabShop" role="tab" aria-selected="false" aria-controls="secShop">🛒 Lista de la compra <span class="badge" id="shopCount" hidden>0</span></button>
+    </nav>
+    <div id="secCal" role="tabpanel" aria-labelledby="tabCal">
+      <section id="next" aria-labelledby="nextTitle">
+        <h2 id="nextTitle">🎂 Próximos cumpleaños</h2>
+        <ol id="nextList"></ol>
+      </section>
+      <div id="legend" role="group" aria-label="Filtrar eventos por persona"></div>
+      <div id="cal"></div>
+    </div>
+    <section id="secShop" role="tabpanel" aria-labelledby="tabShop" hidden>
+      <div class="shop-card">
+        <div class="shop-head">
+          <div>
+            <h2>🛒 Lista de la compra</h2>
+            <p class="hint">Cualquiera de la familia puede añadir, tachar o borrar cosas.</p>
+          </div>
+          <button type="button" class="sec small" id="shopClearDone" hidden>Borrar tachados</button>
+        </div>
+        <form id="shopForm" class="shop-form">
+          <label class="sr" for="shopItem">Añadir a la lista</label>
+          <input id="shopItem" name="item" maxlength="120" placeholder="Ej.: Leche, pan, manzanas..." autocomplete="off" required>
+          <button type="submit" id="shopAdd">+ Añadir</button>
+        </form>
+        <p class="msg" id="shopErr" role="alert"></p>
+        <ul id="shopList"></ul>
+      </div>
     </section>
-    <div id="legend" role="group" aria-label="Filtrar eventos por persona"></div>
-    <div id="cal"></div>
   </main>
 </div>
 
@@ -142,10 +166,27 @@ const textOn = h => { const n = parseInt(h.slice(1), 16);
   return (((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000) > 150 ? '#3D0A12' : '#fff'; };
 let me = null, profiles = {}, cal = null, signup = false, cur = null;
 let bdays = [];          // cumpleaños de la familia
+let shopItems = [];      // lista de la compra compartida
+let shopSub = null;      // suscripción en tiempo real a la lista
 let filtro = new Set();  // personas seleccionadas en la leyenda (vacío = ver todos)
 let cache = null;        // eventos ya descargados del rango que se está viendo
 // Vuelve a pintar el calendario; con red = true (por defecto) también vuelve a pedir los datos
 const refresh = (red = true) => { if (red) cache = null; cal && cal.refetchEvents(); };
+
+// Cambio entre Calendario y Lista de la compra
+function setTab(tab) {
+  const isCal = tab === 'cal';
+  $('#tabCal').classList.toggle('on', isCal);
+  $('#tabShop').classList.toggle('on', !isCal);
+  $('#tabCal').setAttribute('aria-selected', String(isCal));
+  $('#tabShop').setAttribute('aria-selected', String(!isCal));
+  $('#secCal').hidden = !isCal;
+  $('#secShop').hidden = isCal;
+  if (isCal) cal && cal.updateSize();
+  else if (me) loadShop();
+}
+$('#tabCal').onclick = () => setTab('cal');
+$('#tabShop').onclick = () => setTab('shop');
 
 // ---------- Acceso ----------
 $('#toggle').onclick = () => {
@@ -168,21 +209,46 @@ $('#authForm').onsubmit = async e => {
   if (!r.data.session) return msg('Usuario creado, pero falta desactivar "Confirm email" en Supabase.');
   start();
 };
-$('#out').onclick = async () => { await db.auth.signOut(); start(); };
+$('#out').onclick = async () => {
+  const btn = $('#out');
+  btn.disabled = true;
+  try {
+    await Promise.race([db.auth.signOut(), new Promise(r => setTimeout(r, 2000))]);
+  } catch {}
+  try { await db.auth.signOut({ scope: 'local' }); } catch {}
+  const { data: { session } } = await db.auth.getSession();
+  if (session) {
+    Object.keys(localStorage).forEach(k => { if (k.startsWith('sb-')) localStorage.removeItem(k); });
+  }
+  $('#pass').value = '';
+  $('#authMsg').textContent = '';
+  btn.disabled = false;
+  await start();
+};
 
 async function start() {
   const { data: { session } } = await db.auth.getSession();
   $('#auth').hidden = !!session;
   $('#app').hidden = !session;
-  if (!session) { filtro.clear(); cache = null; bdays = []; return; }
+  if (!session) {
+    me = null; filtro.clear(); cache = null; bdays = []; shopItems = [];
+    if (shopSub) { db.removeChannel(shopSub); shopSub = null; }
+    setTab('cal');
+    return;
+  }
   me = session.user.id;
-  await Promise.all([loadProfiles(), loadBdays()]);
-  cal ? refresh() : initCal();
+  await Promise.all([loadProfiles(), loadBdays(), loadShop()]);
+  if (!shopSub) {
+    shopSub = db.channel('compra-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'compra' }, () => loadShop())
+      .subscribe();
+  }
+  if (cal) { refresh(); cal.updateSize(); } else initCal();
 }
 async function loadProfiles() {
   const { data } = await db.from('profiles').select('*');
   profiles = Object.fromEntries((data || []).map(p => [p.id, p]));
-  $('#who').innerHTML = `${av(profiles[me])} ${esc(profiles[me]?.username || '')}`;
+  $('#who').innerHTML = `${av(profiles[me])}<span>${esc(profiles[me]?.username || '')}</span>`;
   renderLegend();
 }
 
@@ -364,8 +430,8 @@ $('#nextList').onclick = e => {
   const b = el && bdays.find(b => String(b.id) === el.dataset.id);
   if (b) openBd(b);
 };
-// Si la app se queda abierta de un día para otro, se actualiza la cuenta atrás al volver a ella
-document.addEventListener('visibilitychange', () => { if (!document.hidden && me) renderProximos(); });
+// Si la app se queda abierta de un día para otro, se actualiza la cuenta atrás y la lista al volver a ella
+document.addEventListener('visibilitychange', () => { if (!document.hidden && me) { renderProximos(); loadShop(); } });
 
 const bf = $('#bf'), bdlg = $('#bdlg');
 let bcur = null;
@@ -398,6 +464,86 @@ $('#bdel').onclick = async () => {
   const { error } = await db.from('cumpleanos').delete().eq('id', bcur);
   if (error) return $('#berr').textContent = 'No se pudo borrar: ' + error.message;
   bdlg.close(); await loadBdays(); refresh();
+};
+
+// ---------- Lista de la compra (compartida) ----------
+async function loadShop() {
+  const { data, error } = await db.from('compra').select('*')
+    .order('comprado', { ascending: true }).order('id', { ascending: false });
+  if (error) { $('#shopErr').textContent = 'No se pudo cargar la lista: ' + error.message; return; }
+  $('#shopErr').textContent = '';
+  shopItems = data || [];
+  if (shopItems.some(x => x.user_id && !profiles[x.user_id])) await loadProfiles();
+  renderShop();
+}
+
+function renderShop() {
+  const pending = shopItems.filter(x => !x.comprado).length;
+  const done = shopItems.length - pending;
+  $('#shopCount').textContent = pending;
+  $('#shopCount').hidden = pending === 0;
+  $('#shopClearDone').hidden = done === 0;
+  const sorted = [...shopItems].sort((a, b) => Number(!!a.comprado) - Number(!!b.comprado)
+    || (typeof b.id === 'number' ? b.id - a.id : String(b.created_at || b.id).localeCompare(String(a.created_at || a.id))));
+  $('#shopList').innerHTML = sorted.length ? sorted.map(x => {
+    const p = profiles[x.user_id];
+    const by = p ? `<span class="shop-by" title="Añadido por ${esc(p.username)}">${av(p)}<span>${esc(p.username)}</span></span>` : '';
+    return `<li class="shop-row${x.comprado ? ' done' : ''}" data-id="${esc(x.id)}">` +
+      `<label class="shop-chk"><input type="checkbox"${x.comprado ? ' checked' : ''}>` +
+      `<span class="shop-txt"><b>${esc(x.nombre)}</b></span></label>` +
+      `${by}` +
+      `<button type="button" class="shop-del" aria-label="Eliminar ${esc(x.nombre)}" title="Eliminar">✕</button></li>`;
+  }).join('') : '<li class="shop-empty">La lista está vacía. ¡Añade lo que haga falta comprar!</li>';
+}
+
+$('#shopForm').onsubmit = async e => {
+  e.preventDefault();
+  const nombre = $('#shopItem').value.trim();
+  if (!nombre) return $('#shopErr').textContent = 'Escribe qué quieres añadir.';
+  const btn = $('#shopAdd');
+  btn.disabled = true;
+  const { data, error } = await db.from('compra').insert({ nombre, comprado: false }).select().single();
+  btn.disabled = false;
+  if (error) return $('#shopErr').textContent = 'No se pudo añadir: ' + error.message;
+  $('#shopErr').textContent = '';
+  $('#shopItem').value = '';
+  if (data) { shopItems.unshift(data); renderShop(); } else await loadShop();
+};
+
+$('#shopList').onclick = async e => {
+  const row = e.target.closest('.shop-row');
+  if (!row) return;
+  const id = row.dataset.id;
+  if (e.target.closest('.shop-del')) {
+    const { error } = await db.from('compra').delete().eq('id', id);
+    if (error) return $('#shopErr').textContent = 'No se pudo borrar: ' + error.message;
+    $('#shopErr').textContent = '';
+    shopItems = shopItems.filter(x => String(x.id) !== id);
+    renderShop();
+  }
+};
+
+$('#shopList').onchange = async e => {
+  const chk = e.target.closest('input[type=checkbox]');
+  if (!chk) return;
+  const id = chk.closest('.shop-row').dataset.id, comprado = chk.checked;
+  const { error } = await db.from('compra').update({ comprado }).eq('id', id);
+  if (error) { chk.checked = !comprado; return $('#shopErr').textContent = 'No se pudo actualizar: ' + error.message; }
+  $('#shopErr').textContent = '';
+  const item = shopItems.find(x => String(x.id) === id);
+  if (item) item.comprado = comprado;
+  renderShop();
+};
+
+$('#shopClearDone').onclick = async () => {
+  if (!confirm('¿Borrar todos los productos tachados de la lista?')) return;
+  const ids = shopItems.filter(x => x.comprado).map(x => x.id);
+  if (!ids.length) return;
+  const { error } = await db.from('compra').delete().in('id', ids);
+  if (error) return $('#shopErr').textContent = 'No se pudieron borrar: ' + error.message;
+  $('#shopErr').textContent = '';
+  shopItems = shopItems.filter(x => !x.comprado);
+  renderShop();
 };
 
 // ---------- Mi perfil (color y foto) ----------
@@ -435,7 +581,7 @@ $('#psave').onclick = async () => {
   }
   const { error } = await db.from('profiles').update(upd).eq('id', me);
   if (error) return err('No se pudo guardar: ' + error.message);
-  pdlg.close(); await loadProfiles(); refresh();
+  pdlg.close(); await loadProfiles(); refresh(); renderShop();
 };
 
 $('#prem').onclick = async () => {
@@ -443,7 +589,7 @@ $('#prem').onclick = async () => {
   const { error } = await db.from('profiles').update({ avatar_url: null }).eq('id', me);
   if (error) return $('#perr').textContent = 'No se pudo quitar la foto: ' + error.message;
   $('#pfile').value = '';
-  pdlg.close(); await loadProfiles(); refresh();
+  pdlg.close(); await loadProfiles(); refresh(); renderShop();
 };
 
 // ---------- App instalable (PWA) ----------
@@ -459,7 +605,7 @@ $('#install').onclick = async () => {
 };
 // Aviso cuando no hay internet
 const avisoRed = () => $('#offline').hidden = navigator.onLine;
-addEventListener('online', async () => { avisoRed(); if (me) { await loadBdays(); refresh(); } });
+addEventListener('online', async () => { avisoRed(); if (me) { await Promise.all([loadBdays(), loadShop()]); refresh(); } });
 addEventListener('offline', avisoRed);
 avisoRed();
 
