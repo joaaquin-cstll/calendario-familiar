@@ -96,9 +96,6 @@
   <label for="pfile">Foto de perfil (opcional)</label>
   <input id="pfile" type="file" accept="image/*">
   <button type="button" class="sec small" id="prem">Quitar mi foto</button>
-  <label>Recordatorios por Telegram</label>
-  <p class="hint" id="tgstate"></p>
-  <button type="button" class="sec small" id="tgbtn" hidden></button>
   <p class="msg" id="perr" role="alert"></p>
   <div class="actions">
     <button type="button" id="psave">Guardar</button>
@@ -113,7 +110,6 @@
 // ====== CONFIGURACIÓN de Supabase ======
 const SUPABASE_URL = 'https://vksaufzxnuydpahfeilg.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_Dozxwnhs_pyhN8bb5PNvaA_qNg5PzxD';
-const TELEGRAM_BOT = 'fcastillosbot'; // sin la @
 // =======================================
 
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -305,7 +301,6 @@ $('#who').onclick = () => {
   $('#pfile').value = '';
   $('#perr').textContent = '';
   $('#prem').hidden = !profiles[me]?.avatar_url;
-  tgStatus();
   pdlg.showModal();
 };
 $('#pcancel').onclick = () => pdlg.close();
@@ -344,27 +339,6 @@ $('#prem').onclick = async () => {
   $('#pfile').value = '';
   pdlg.close(); await loadProfiles(); cal.refetchEvents();
 };
-// ---------- Telegram ----------
-let tgOn = false;
-async function tgStatus() {
-  $('#tgbtn').hidden = true;
-  $('#tgstate').textContent = 'Comprobando…';
-  const { data } = await db.from('telegram').select('chat_id').maybeSingle();
-  tgOn = !!data?.chat_id;
-  $('#tgstate').textContent = tgOn
-    ? 'Conectado ✓ Recibirás un aviso cada tarde con lo de mañana.'
-    : 'Recibe en Telegram un aviso la tarde antes de cada evento y cumpleaños.';
-  $('#tgbtn').textContent = tgOn ? 'Desconectar Telegram' : 'Conectar Telegram';
-  $('#tgbtn').hidden = false;
-}
-$('#tgbtn').onclick = async () => {
-  if (tgOn) { await db.from('telegram').delete().eq('user_id', me); return tgStatus(); }
-  let { data } = await db.from('telegram').select('code').maybeSingle();
-  if (!data) data = (await db.from('telegram').insert({ user_id: me }).select('code').single()).data;
-  if (!data) return $('#perr').textContent = 'No se pudo preparar la conexión con Telegram.';
-  location.href = `https://t.me/${TELEGRAM_BOT}?start=${data.code}`;
-};
-
 // El logo muestra el día de hoy
 document.querySelectorAll('.logo').forEach(l => l.textContent = new Date().getDate());
 
