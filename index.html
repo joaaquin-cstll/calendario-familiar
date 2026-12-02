@@ -502,21 +502,26 @@ $('#shopForm').onsubmit = async e => {
   if (!nombre) return $('#shopErr').textContent = 'Escribe qué quieres añadir.';
   const btn = $('#shopAdd');
   btn.disabled = true;
-  const { data, error } = await db.from('compra').insert({ nombre, comprado: false }).select().single();
+  const { data, error } = await db.from('compra').insert({ user_id: me, nombre, comprado: false }).select().single();
   btn.disabled = false;
   if (error) return $('#shopErr').textContent = 'No se pudo añadir: ' + error.message;
   $('#shopErr').textContent = '';
   $('#shopItem').value = '';
-  if (data) { shopItems.unshift(data); renderShop(); } else await loadShop();
+  if (data) {
+    if (!shopItems.some(x => String(x.id) === String(data.id))) shopItems.unshift(data);
+    renderShop();
+  } else await loadShop();
 };
 
 $('#shopList').onclick = async e => {
   const row = e.target.closest('.shop-row');
   if (!row) return;
   const id = row.dataset.id;
-  if (e.target.closest('.shop-del')) {
+  const del = e.target.closest('.shop-del');
+  if (del) {
+    del.disabled = true;
     const { error } = await db.from('compra').delete().eq('id', id);
-    if (error) return $('#shopErr').textContent = 'No se pudo borrar: ' + error.message;
+    if (error) { del.disabled = false; return $('#shopErr').textContent = 'No se pudo borrar: ' + error.message; }
     $('#shopErr').textContent = '';
     shopItems = shopItems.filter(x => String(x.id) !== id);
     renderShop();
