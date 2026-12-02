@@ -1,13 +1,14 @@
 :root {
-    --bg: #F4F3FA;
+    --bg: #FBF4E8;
     --card: #fff;
-    --ink: #221F3B;
-    --muted: #6B6885;
-    --accent: #5B4BDB;
-    --accent-d: #4638B8;
-    --sun: #FFD35C;
-    --line: #E2DFF0;
-    --danger: #C62F3E
+    --ink: #3D0A12;
+    --muted: #7C5F62;
+    --accent: #7D1624;
+    --accent-d: #5C0F1A;
+    --sun: #E8A02A;
+    --sun-l: #FCEBD0;
+    --line: #EDE0CC;
+    --danger: #B42318
 }
 
 * {
@@ -76,7 +77,7 @@ button.sec {
 }
 
 button.sec:hover {
-    background: #EFEDFB
+    background: #FCEBD0
 }
 
 button.link {
@@ -92,7 +93,24 @@ button.link:hover {
 }
 
 button.danger {
-    background: var(--danger)
+    background: #fff;
+    color: var(--danger);
+    box-shadow: inset 0 0 0 2px var(--danger)
+}
+
+button.danger:hover {
+    background: var(--danger);
+    color: #fff
+}
+
+/* Botón de acento dorado */
+#new {
+    background: var(--sun);
+    color: var(--ink)
+}
+
+#new:hover {
+    background: #F2B342
 }
 
 button.small {
@@ -124,12 +142,12 @@ input:focus,
 textarea:focus {
     outline: none;
     border-color: var(--accent);
-    box-shadow: 0 0 0 4px #5B4BDB26
+    box-shadow: 0 0 0 4px #7D162426
 }
 
 input:disabled,
 textarea:disabled {
-    background: #F1F0F8;
+    background: #F6EEDF;
     color: var(--ink)
 }
 
@@ -146,18 +164,20 @@ input[type=file] {
     font-size: .95rem
 }
 
-/* Logo con el día de hoy */
+/* Logo */
 .logo {
-    display: grid;
-    place-items: center;
     flex: none;
-    width: 2.6rem;
-    height: 2.6rem;
-    border-radius: 12px;
-    background: var(--sun);
-    color: var(--ink);
-    font: 800 1.25rem 'Bricolage Grotesque', sans-serif;
-    box-shadow: 0 3px 0 var(--ink)
+    height: 2.9rem;
+    width: auto
+}
+
+.brand h1 {
+    color: var(--accent);
+    line-height: 1
+}
+
+.brand h1 span {
+    color: var(--sun)
 }
 
 /* Pantalla de entrada */
@@ -168,7 +188,7 @@ input[type=file] {
 }
 
 #auth .hero {
-    background: var(--accent);
+    background: radial-gradient(circle at 85% 12%, #A02335 0, transparent 45%), linear-gradient(160deg, #7D1624, #4A0C15);
     color: #fff;
     padding: clamp(2rem, 6vw, 5rem);
     display: flex;
@@ -177,15 +197,22 @@ input[type=file] {
     gap: 1.4rem
 }
 
-#auth .hero .logo {
-    width: 3.6rem;
-    height: 3.6rem;
-    font-size: 1.8rem;
-    border-radius: 16px;
-    box-shadow: 0 4px 0 var(--ink)
+#auth .hero .logo-card {
+    background: #FFFBF3;
+    border-radius: 28px;
+    padding: 1rem 1.6rem;
+    width: min(100%, 360px);
+    box-shadow: 0 6px 0 var(--sun), 0 24px 40px -20px #0006
+}
+
+#auth .hero .logo-card img {
+    display: block;
+    width: 100%;
+    height: auto
 }
 
 #auth .hero h2 {
+    color: #FFF3DC;
     font-size: clamp(2rem, 4.6vw, 3.7rem);
     line-height: 1.04;
     margin: 0;
@@ -194,7 +221,7 @@ input[type=file] {
 }
 
 #auth .hero p {
-    color: #E6E2FF;
+    color: #F9E2BC;
     font-size: 1.1rem;
     max-width: 34ch;
     margin: 0
@@ -211,7 +238,8 @@ input[type=file] {
 }
 
 #auth .panel h1 {
-    font-size: 1.9rem
+    font-size: 1.9rem;
+    color: var(--accent)
 }
 
 #auth .panel>p {
@@ -234,7 +262,7 @@ header {
     justify-content: space-between;
     padding: .8rem clamp(1rem, 3vw, 2rem);
     background: var(--card);
-    border-bottom: 1px solid var(--line);
+    border-bottom: 4px solid var(--sun);
     position: sticky;
     top: 0;
     z-index: 5
@@ -273,15 +301,8 @@ main {
     margin: 0 0 1.1rem
 }
 
-#legend span {
-    display: flex;
-    align-items: center;
-    gap: .5rem;
-    background: var(--card);
-    border-radius: 999px;
-    padding: .25rem .95rem .25rem .3rem;
-    font-weight: 600;
-    box-shadow: 0 0 0 1px var(--line)
+#legend {
+    align-items: center
 }
 
 /* Fotos de perfil (o inicial) */
@@ -319,9 +340,9 @@ main {
     background: var(--card);
     padding: clamp(.6rem, 2vw, 1.4rem);
     border-radius: 20px;
-    box-shadow: 0 1px 0 var(--line), 0 14px 30px -20px #221F3B66;
+    box-shadow: 0 1px 0 var(--line), 0 14px 30px -20px #3D0A1255;
     --fc-border-color: var(--line);
-    --fc-today-bg-color: #FFF1BF;
+    --fc-today-bg-color: #FDE9BC;
     --fc-button-bg-color: var(--accent);
     --fc-button-border-color: var(--accent);
     --fc-button-hover-bg-color: var(--accent-d);
@@ -329,7 +350,7 @@ main {
     --fc-button-active-bg-color: var(--accent-d);
     --fc-button-active-border-color: var(--accent-d);
     --fc-event-border-color: transparent;
-    --fc-list-event-hover-bg-color: #F4F3FA
+    --fc-list-event-hover-bg-color: #FFF8EA
 }
 
 #cal .fc-toolbar-title {
@@ -353,12 +374,12 @@ main {
 }
 
 #cal .fc-daygrid-day:hover {
-    background: #F4F3FA;
+    background: #FFF8EA;
     cursor: pointer
 }
 
 #cal .fc-daygrid-day.fc-day-today:hover {
-    background: #FFEBA6
+    background: #FBDDA0
 }
 
 #cal .fc-day-other .fc-daygrid-day-number {
@@ -371,7 +392,7 @@ main {
 }
 
 #cal .fc-day-today .fc-daygrid-day-number {
-    background: var(--ink);
+    background: var(--accent);
     color: #fff;
     border-radius: 999px;
     margin: .3rem;
@@ -424,11 +445,12 @@ dialog {
     padding: 1.6rem;
     width: min(94vw, 470px);
     color: var(--ink);
-    box-shadow: 0 30px 60px -20px #221F3B99
+    border-top: 6px solid var(--sun);
+    box-shadow: 0 30px 60px -20px #3D0A1280
 }
 
 dialog::backdrop {
-    background: #221F3BB3
+    background: #3D0A12B3
 }
 
 dialog[open] {
@@ -546,4 +568,186 @@ dialog[open] {
     color: var(--muted);
     font-size: .9rem;
     margin: .3rem 0 0
+}
+
+/* Próximos cumpleaños */
+#next {
+    background: var(--card);
+    border-radius: 20px;
+    border-left: 6px solid var(--sun);
+    padding: 1rem 1.2rem 1.1rem;
+    margin: 0 0 1.1rem;
+    box-shadow: 0 1px 0 var(--line), 0 14px 30px -24px #3D0A1255
+}
+
+#next h2 {
+    margin: 0 0 .7rem;
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: var(--accent)
+}
+
+#nextList {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: .6rem
+}
+
+.nx {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    text-align: left;
+    background: var(--sun-l);
+    color: var(--ink);
+    border-radius: 16px;
+    padding: .6rem .8rem
+}
+
+.nx:hover {
+    background: #F9DDAE
+}
+
+.nx-ico {
+    font-size: 1.6rem;
+    line-height: 1
+}
+
+.nx-txt {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.25
+}
+
+.nx-txt b {
+    display: block;
+    overflow-wrap: anywhere
+}
+
+.nx-txt small {
+    color: var(--muted);
+    font-weight: 600;
+    font-size: .85rem
+}
+
+.nx-cnt {
+    background: var(--accent);
+    color: #fff;
+    border-radius: 999px;
+    padding: .2rem .75rem;
+    font-size: .85rem;
+    font-weight: 700;
+    white-space: nowrap
+}
+
+.nx.hoy {
+    background: var(--sun)
+}
+
+.nx.hoy .nx-txt small {
+    color: var(--ink)
+}
+
+.nx-empty {
+    grid-column: 1 / -1;
+    color: var(--muted)
+}
+
+/* Leyenda como filtro por persona */
+.chip {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    background: var(--card);
+    color: var(--ink);
+    border-radius: 999px;
+    padding: .25rem .95rem .25rem .3rem;
+    font-weight: 600;
+    box-shadow: 0 0 0 1px var(--line)
+}
+
+.chip:hover {
+    background: var(--sun-l)
+}
+
+.chip.on,
+.chip.on:hover {
+    background: var(--c);
+    color: var(--t);
+    box-shadow: 0 0 0 1px var(--c)
+}
+
+.chip.off {
+    opacity: .55
+}
+
+.chip.off:hover {
+    opacity: 1
+}
+
+#legend .hint {
+    margin: 0 0 0 .3rem
+}
+
+/* Vista de semana */
+#cal .fc-timegrid-slot-label-cushion {
+    color: var(--muted);
+    font-size: .85rem
+}
+
+#cal .fc-timegrid-event .ev {
+    padding: 2px 4px;
+    font-size: .8rem
+}
+
+#cal .fc-timegrid-event .ev .av {
+    width: 1.2rem;
+    height: 1.2rem;
+    font-size: .65rem
+}
+
+#cal .fc-timegrid-axis-cushion {
+    color: var(--muted);
+    font-size: .8rem
+}
+
+#cal .fc-timegrid-now-indicator-line {
+    border-color: var(--accent)
+}
+
+#cal .fc-timegrid-now-indicator-arrow {
+    border-color: var(--accent);
+    border-top-color: transparent;
+    border-bottom-color: transparent
+}
+
+/* Aviso sin conexión */
+#offline {
+    background: #FFF3CD;
+    color: #5C3B00;
+    border-radius: 14px;
+    padding: .6rem 1rem;
+    margin: 0 0 1rem;
+    font-weight: 600;
+    font-size: .95rem
+}
+
+@media(max-width:600px) {
+    #cal .fc-timegrid-event .ev .av,
+    #cal .fc-timegrid-event .ev small {
+        display: none
+    }
+
+    #cal .fc-col-header-cell-cushion {
+        padding: .4rem 0;
+        font-size: .8rem
+    }
+
+    #next {
+        padding: .9rem 1rem 1rem
+    }
 }
