@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendario familiar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#F2F5F3;--card:#fff;--ink:#1E2B2F;--muted:#5F7075;--accent:#1F6F78;--line:#D5DEDB;--danger:#B3261E}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 Figtree,system-ui,sans-serif}
+[hidden]{display:none!important}
+h1{margin:0;font-size:1.5rem;font-weight:800}
+button,input,textarea{font:inherit}
+button{cursor:pointer;border:0;border-radius:10px;padding:.65rem 1.1rem;background:var(--accent);color:#fff;font-weight:600}
+button.sec{background:transparent;color:var(--accent);border:2px solid var(--accent)}
+button.link{background:none;color:var(--accent);text-decoration:underline;padding:.3rem}
+button.danger{background:var(--danger)}
+:focus-visible{outline:3px solid #F2A541;outline-offset:2px}
+label{display:block;font-weight:600;margin-top:.9rem}
+input,textarea{width:100%;padding:.65rem .75rem;border:2px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+input:disabled,textarea:disabled{background:#EEF2F0;color:var(--ink)}
+#auth{max-width:420px;margin:12vh auto;padding:2rem;background:var(--card);border-radius:16px;border:1px solid var(--line)}
+#auth p{color:var(--muted);margin:.4rem 0 0}
+#auth button[type=submit]{width:100%;margin-top:1.3rem}
+.msg{color:var(--danger);min-height:1.5em;margin:.8rem 0 0;font-weight:600}
+header{display:flex;flex-wrap:wrap;gap:.8rem;align-items:center;justify-content:space-between;padding:1rem 1.2rem;background:var(--card);border-bottom:1px solid var(--line)}
+header div{display:flex;gap:.6rem;align-items:center}
+main{max-width:1100px;margin:0 auto;padding:1rem}
+#legend{display:flex;flex-wrap:wrap;gap:.4rem 1.1rem;margin:.2rem 0 1rem;color:var(--muted)}
+#legend span{display:flex;align-items:center;gap:.4rem}
+#legend i{width:.9rem;height:.9rem;border-radius:50%}
+#cal{background:var(--card);padding:.8rem;border-radius:16px;border:1px solid var(--line);--fc-border-color:var(--line);--fc-button-bg-color:var(--accent);--fc-button-border-color:var(--accent);--fc-button-hover-bg-color:#185a62;--fc-button-active-bg-color:#144d54;--fc-today-bg-color:#E6F1EF}
+#cal .fc-event{cursor:pointer;font-size:.85rem}
+#cal .fc-toolbar-title{font-size:1.3rem}
+dialog{border:0;border-radius:16px;padding:1.5rem;width:min(94vw,460px);color:var(--ink)}
+dialog::backdrop{background:rgba(20,35,40,.5)}
+.row{display:flex;gap:.8rem}.row>div{flex:1}
+.actions{display:flex;gap:.6rem;margin-top:1.2rem;flex-wrap:wrap}
+.actions .push{margin-left:auto}
+#by{color:var(--muted);margin:.3rem 0 0}
+@media(max-width:600px){#cal .fc-toolbar{flex-direction:column;gap:.5rem}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<section id="auth" hidden>
+  <h1>Calendario familiar</h1>
+  <p id="authSub">Entra con tu usuario y contraseña.</p>
+  <form id="authForm">
+    <label for="user">Usuario</label>
+    <input id="user" autocomplete="username" autocapitalize="none" required>
+    <label for="pass">Contraseña</label>
+    <input id="pass" type="password" autocomplete="current-password" required>
+    <p class="msg" id="authMsg" role="alert"></p>
+    <button type="submit" id="authBtn">Entrar</button>
+  </form>
+  <p><button class="link" id="toggle" type="button">Crear un usuario nuevo</button></p>
+</section>
+
+<div id="app" hidden>
+  <header>
+    <h1>Calendario familiar</h1>
+    <div>
+      <button id="new">+ Nuevo evento</button>
+      <span id="who"></span>
+      <button class="sec" id="out">Salir</button>
+    </div>
+  </header>
+  <main>
+    <div id="legend"></div>
+    <div id="cal"></div>
+  </main>
+</div>
+
+<dialog id="dlg">
+  <form id="f">
+    <h1 id="dlgTitle"></h1>
+    <p id="by"></p>
+    <label for="titulo">Título</label>
+    <input id="titulo" name="titulo" maxlength="80" required>
+    <label for="fecha">Fecha</label>
+    <input id="fecha" name="fecha" type="date" required>
+    <div class="row">
+      <div><label for="hi">Hora de inicio (opcional)</label><input id="hi" name="hi" type="time"></div>
+      <div><label for="hf">Hora de fin (opcional)</label><input id="hf" name="hf" type="time"></div>
+    </div>
+    <label for="desc">Descripción (opcional)</label>
+    <textarea id="desc" name="desc" rows="3" maxlength="500"></textarea>
+    <p class="msg" id="ferr" role="alert"></p>
+    <div class="actions">
+      <button type="submit" id="save">Guardar</button>
+      <button type="button" class="sec" id="cancel">Cerrar</button>
+      <button type="button" class="danger push" id="del">Borrar</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/locales-all.global.min.js"></script>
+<script>
+// ====== CONFIGURACIÓN: pega aquí los datos de tu proyecto de Supabase ======
+const SUPABASE_URL = 'https://vksaufzxnuydpahfeilg.supabase.co/rest/v1/';
+const SUPABASE_KEY = 'vksaufzxnuydpahfeilg';
+// ==========================================================================
+
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = s => document.querySelector(s);
+const f = $('#f'), dlg = $('#dlg');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mail = u => u + '@familia-calendario.app';
+const clean = u => u.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9._]/g, '');
+let me = null, profiles = {}, cal = null, signup = false, cur = null;
+
+// ---------- Acceso ----------
+$('#toggle').onclick = () => {
+  signup = !signup;
+  $('#authBtn').textContent = signup ? 'Crear usuario' : 'Entrar';
+  $('#toggle').textContent = signup ? 'Ya tengo usuario' : 'Crear un usuario nuevo';
+  $('#authSub').textContent = signup ? 'Elige un usuario y una contraseña.' : 'Entra con tu usuario y contraseña.';
+  $('#pass').autocomplete = signup ? 'new-password' : 'current-password';
+  $('#authMsg').textContent = '';
+};
+$('#authForm').onsubmit = async e => {
+  e.preventDefault();
+  const u = clean($('#user').value), p = $('#pass').value, msg = t => $('#authMsg').textContent = t;
+  if (u.length < 3) return msg('El usuario necesita al menos 3 letras o números (sin espacios ni acentos).');
+  if (p.length < 6) return msg('La contraseña necesita al menos 6 caracteres.');
+  const r = signup
+    ? await db.auth.signUp({ email: mail(u), password: p, options: { data: { username: u } } })
+    : await db.auth.signInWithPassword({ email: mail(u), password: p });
+  if (r.error) return msg(signup ? 'No se pudo crear el usuario. Puede que ya exista.' : 'Usuario o contraseña incorrectos.');
+  if (!r.data.session) return msg('Usuario creado, pero falta desactivar "Confirm email" en Supabase.');
+  start();
+};
+$('#out').onclick = async () => { await db.auth.signOut(); start(); };
+
+async function start() {
+  const { data: { session } } = await db.auth.getSession();
+  $('#auth').hidden = !!session;
+  $('#app').hidden = !session;
+  if (!session) return;
+  me = session.user.id;
+  await loadProfiles();
+  $('#who').textContent = profiles[me]?.username || '';
+  cal ? cal.refetchEvents() : initCal();
+}
+async function loadProfiles() {
+  const { data } = await db.from('profiles').select('*');
+  profiles = Object.fromEntries((data || []).map(p => [p.id, p]));
+  $('#legend').innerHTML = Object.values(profiles)
+    .map(p => `<span><i style="background:${esc(p.color)}"></i>${esc(p.username)}</span>`).join('');
+}
+
+// ---------- Calendario ----------
+function initCal() {
+  cal = new FullCalendar.Calendar($('#cal'), {
+    locale: 'es', firstDay: 1, height: 'auto',
+    initialView: innerWidth < 700 ? 'listMonth' : 'dayGridMonth',
+    headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,listMonth' },
+    buttonText: { today: 'Hoy', month: 'Mes', list: 'Lista' },
+    dateClick: i => openEv(null, i.dateStr),
+    eventClick: i => openEv(i.event),
+    events: async (i, ok, fail) => {
+      const { data, error } = await db.from('eventos').select('*')
+        .gte('fecha', i.startStr.slice(0, 10)).lte('fecha', i.endStr.slice(0, 10));
+      if (error) return fail(error);
+      if (data.some(e => !profiles[e.user_id])) await loadProfiles();
+      ok(data.map(e => ({
+        id: e.id, title: e.titulo, allDay: !e.hora_inicio,
+        start: e.hora_inicio ? `${e.fecha}T${e.hora_inicio}` : e.fecha,
+        end: e.hora_inicio && e.hora_fin ? `${e.fecha}T${e.hora_fin}` : undefined,
+        color: profiles[e.user_id]?.color || '#6C757D',
+        extendedProps: e
+      })));
+    }
+  });
+  cal.render();
+}
+
+// ---------- Eventos ----------
+$('#new').onclick = () => openEv(null, new Date().toLocaleDateString('sv'));
+$('#cancel').onclick = () => dlg.close();
+
+function openEv(ev, date) {
+  const e = ev ? ev.extendedProps : {};
+  const mine = !ev || e.user_id === me;
+  cur = ev ? e.id : null;
+  f.titulo.value = e.titulo || '';
+  f.fecha.value = e.fecha || date;
+  f.hi.value = (e.hora_inicio || '').slice(0, 5);
+  f.hf.value = (e.hora_fin || '').slice(0, 5);
+  f.desc.value = e.descripcion || '';
+  [...f.elements].forEach(x => { if (x.name) x.disabled = !mine; });
+  $('#save').hidden = !mine;
+  $('#del').hidden = !(ev && mine);
+  $('#ferr').textContent = '';
+  $('#by').textContent = ev ? `Creado por ${profiles[e.user_id]?.username || 'alguien de la familia'}` : '';
+  $('#dlgTitle').textContent = !ev ? 'Nuevo evento' : mine ? 'Editar evento' : 'Evento';
+  dlg.showModal();
+}
+
+f.onsubmit = async e => {
+  e.preventDefault();
+  const err = t => $('#ferr').textContent = t;
+  const v = {
+    titulo: f.titulo.value.trim(), fecha: f.fecha.value,
+    hora_inicio: f.hi.value || null, hora_fin: f.hf.value || null,
+    descripcion: f.desc.value.trim() || null
+  };
+  if (v.hora_fin && !v.hora_inicio) return err('Si pones hora de fin, pon también la de inicio.');
+  if (v.hora_fin && v.hora_fin < v.hora_inicio) return err('La hora de fin no puede ser anterior a la de inicio.');
+  const r = cur ? await db.from('eventos').update(v).eq('id', cur) : await db.from('eventos').insert(v);
+  if (r.error) return err('No se pudo guardar. Inténtalo de nuevo.');
+  dlg.close(); cal.refetchEvents();
+};
+
+$('#del').onclick = async () => {
+  if (!confirm('¿Borrar este evento?')) return;
+  const { error } = await db.from('eventos').delete().eq('id', cur);
+  if (error) return $('#ferr').textContent = 'No se pudo borrar. Inténtalo de nuevo.';
+  dlg.close(); cal.refetchEvents();
+};
+
+start();
+</script>
+</body>
+</html>
