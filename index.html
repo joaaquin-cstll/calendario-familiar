@@ -308,15 +308,12 @@ function initCal() {
     eventTimeFormat: hora24, slotLabelFormat: hora24,
     slotDuration: '00:30:00', slotLabelInterval: '01:00', scrollTime: '08:00:00',
     nowIndicator: true, expandRows: true,
-    // Casillas con límite: lo que sobra se resume en "+N más" y se ve entero al pulsar
-    dayMaxEvents: movil() ? false : MAX_DIA,
+    // En el mes no hay "+N más": los días con muchos eventos pasan a contador + puntitos (ver pintaConteo)
+    dayMaxEvents: false,
+    // Solo se usa en la fila "todo el día" de la vista Semana
     moreLinkContent: a => ({ text: `+${a.num} más` }),
     moreLinkClick: a => { openDay(a.date.toLocaleDateString('sv')); return 'none'; },
-    windowResize: () => {
-      cal.setOption('dayMaxEvents', movil() ? false : MAX_DIA);
-      $('#cal').classList.toggle('compacto', movil());
-      pintaConteo();
-    },
+    windowResize: () => { $('#cal').classList.toggle('compacto', movil()); pintaConteo(); },
     views: {
       dayGridMonth: { eventDisplay: 'block' },
       timeGridWeek: { dayHeaderFormat: { weekday: 'short', day: 'numeric' }, dayMaxEvents: 2 }
@@ -328,8 +325,8 @@ function initCal() {
       if (cal.getOption('height') !== h) cal.setOption('height', h);
       requestAnimationFrame(pintaConteo);
     },
-    // En móvil (vista Mes) tocar un día abre su lista; en el resto, tocar un hueco crea un evento
-    dateClick: i => (movil() && i.view.type === 'dayGridMonth')
+    // En el mes, tocar un día compacto (móvil o con muchos eventos) abre su lista; en el resto, tocar un hueco crea un evento
+    dateClick: i => (i.view.type === 'dayGridMonth' && (movil() || cuantos(i.dateStr.slice(0, 10)) > MAX_DIA))
       ? openDay(i.dateStr.slice(0, 10))
       : openEv(null, i.dateStr.slice(0, 10), i.allDay ? '' : i.dateStr.slice(11, 16)),
     eventClick: i => i.event.extendedProps.tipo === 'cumple' ? openBd(i.event.extendedProps) : openEv(i.event),
@@ -368,17 +365,25 @@ function initCal() {
 // ---------- Contador por día y lista del día ----------
 // Día (AAAA-MM-DD) al que pertenece un evento
 const diaKey = ev => ev.allDay ? ev.startStr.slice(0, 10) : ev.extendedProps.fecha;
-// Pone en cada casilla del mes el número de eventos (solo se ve en móvil, ver style.css)
+const cuantos = key => cal.getEvents().filter(e => diaKey(e) === key).length;
+// Casillas compactas del mes: en móvil, todo día con eventos; en ordenador, los de más de MAX_DIA eventos.
+// Muestran el número de eventos y un puntito con el color de cada persona (ver style.css)
 function pintaConteo() {
   if (!cal) return;
-  const n = {};
-  cal.getEvents().forEach(e => { const k = diaKey(e); n[k] = (n[k] || 0) + 1; });
+  const dias = {};
+  cal.getEvents().forEach(e => { const k = diaKey(e); (dias[k] = dias[k] || []).push(e.backgroundColor || '#6C757D'); });
   document.querySelectorAll('#cal .fc-dayGridMonth-view .fc-daygrid-day[data-date]').forEach(td => {
-    const c = n[td.dataset.date] || 0, frame = td.querySelector('.fc-daygrid-day-frame');
+    const cols = dias[td.dataset.date] || [], n = cols.length;
+    const compacta = movil() ? n > 0 : n > MAX_DIA;
+    td.classList.toggle('muchos', compacta);
     let b = td.querySelector('.cnt');
-    if (!c) { b && b.remove(); return; }
-    if (!b && frame) { b = document.createElement('span'); b.className = 'cnt'; frame.appendChild(b); }
-    if (b) { b.textContent = c; b.setAttribute('aria-label', c + (c === 1 ? ' evento' : ' eventos')); }
+    if (!compacta) { b && b.remove(); return; }
+    const frame = td.querySelector('.fc-daygrid-day-frame');
+    if (!b && frame) { b = document.createElement('span'); b.className = 'cnt'; b.setAttribute('role', 'img'); frame.appendChild(b); }
+    if (!b) return;
+    b.setAttribute('aria-label', n + ' eventos');
+    b.innerHTML = `<b>${n}<span class="tx"> eventos</span></b><span class="dots">` +
+      [...new Set(cols)].slice(0, 5).map(c => `<i style="background:${esc(c)}"></i>`).join('') + '</span>';
   });
 }
 

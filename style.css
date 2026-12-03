@@ -1068,7 +1068,7 @@ dialog[open] {
 }
 
 
-/* Casillas con muchos eventos: "+N más" y contador en móvil */
+/* Casillas con muchos eventos: contador + puntitos de color */
 #cal .fc-daygrid-more-link {
     display: inline-block;
     margin: 2px 4px 4px;
@@ -1088,16 +1088,61 @@ dialog[open] {
     display: none
 }
 
-/* Móvil (vista Mes): sin eventos estirando la casilla, solo cuántos hay */
-#cal.compacto .fc-dayGridMonth-view .fc-daygrid-day-frame {
-    min-height: 4rem;
+#cal .fc-dayGridMonth-view .muchos .fc-daygrid-day-frame {
+    min-height: 4.4rem;
     cursor: pointer
 }
 
-#cal.compacto .fc-dayGridMonth-view .fc-daygrid-event-harness,
-#cal.compacto .fc-dayGridMonth-view .fc-daygrid-more-link,
-#cal.compacto .fc-dayGridMonth-view .fc-daygrid-day-bottom {
+#cal .fc-dayGridMonth-view .muchos .fc-daygrid-event-harness,
+#cal .fc-dayGridMonth-view .muchos .fc-daygrid-more-link,
+#cal .fc-dayGridMonth-view .muchos .fc-daygrid-day-bottom {
     display: none !important
+}
+
+#cal .fc-dayGridMonth-view .muchos .cnt {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .3rem;
+    position: absolute;
+    left: 50%;
+    bottom: .4rem;
+    transform: translateX(-50%);
+    pointer-events: none
+}
+
+#cal .cnt b {
+    min-width: 1.6rem;
+    padding: .1rem .65rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: .85rem;
+    font-weight: 800;
+    text-align: center;
+    white-space: nowrap
+}
+
+#cal .cnt .dots {
+    display: flex;
+    gap: 3px;
+    justify-content: center
+}
+
+#cal .cnt .dots i {
+    width: .55rem;
+    height: .55rem;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px #0003
+}
+
+/* Móvil: casillas estrechas, solo el número y puntitos más pequeños */
+#cal.compacto .cnt .tx {
+    display: none
+}
+
+#cal.compacto .fc-dayGridMonth-view .fc-daygrid-day-frame {
+    min-height: 4.4rem
 }
 
 #cal.compacto .fc-dayGridMonth-view .fc-daygrid-day-number {
@@ -1105,22 +1150,13 @@ dialog[open] {
     font-size: .9rem
 }
 
-#cal.compacto .fc-dayGridMonth-view .cnt {
-    display: grid;
-    place-items: center;
-    position: absolute;
-    left: 50%;
-    bottom: .35rem;
-    transform: translateX(-50%);
-    min-width: 1.6rem;
-    height: 1.6rem;
-    padding: 0 .4rem;
-    border-radius: 999px;
-    background: var(--accent);
-    color: #fff;
-    font-size: .85rem;
-    font-weight: 800;
-    pointer-events: none
+#cal.compacto .cnt .dots {
+    gap: 2px
+}
+
+#cal.compacto .cnt .dots i {
+    width: .42rem;
+    height: .42rem
 }
 
 /* Ventana con los eventos del día */
