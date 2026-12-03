@@ -56,6 +56,7 @@
     <nav class="tabs" role="tablist" aria-label="Secciones">
       <button type="button" class="tab on" id="tabCal" role="tab" aria-selected="true" aria-controls="secCal">📅 Calendario</button>
       <button type="button" class="tab" id="tabShop" role="tab" aria-selected="false" aria-controls="secShop">🛒 Lista de la compra <span class="badge" id="shopCount" hidden>0</span></button>
+      <button type="button" class="tab" id="tabBday" role="tab" aria-selected="false" aria-controls="secBday">🎂 Cumpleaños</button>
     </nav>
     <div id="secCal" role="tabpanel" aria-labelledby="tabCal">
       <section id="hoy" aria-labelledby="hoyTitle">
@@ -78,10 +79,6 @@
         <p class="hint" id="busqInfo"></p>
         <ul id="busqList"></ul>
       </section>
-      <section id="next" aria-labelledby="nextTitle">
-        <h2 id="nextTitle">🎂 Próximos cumpleaños</h2>
-        <ol id="nextList"></ol>
-      </section>
       <div id="legend" role="group" aria-label="Filtrar eventos por persona"></div>
       <div id="cal"></div>
     </div>
@@ -102,6 +99,12 @@
         <p class="msg" id="shopErr" role="alert"></p>
         <ul id="shopList"></ul>
       </div>
+    </section>
+    <section id="secBday" role="tabpanel" aria-labelledby="tabBday" hidden>
+      <section id="next" aria-labelledby="nextTitle">
+        <h2 id="nextTitle">🎂 Cumpleaños de la familia</h2>
+        <ol id="nextList"></ol>
+      </section>
     </section>
   </main>
 </div>
@@ -226,18 +229,19 @@ const refresh = (red = true) => {
 
 // Cambio entre Calendario y Lista de la compra
 function setTab(tab) {
-  const isCal = tab === 'cal';
-  $('#tabCal').classList.toggle('on', isCal);
-  $('#tabShop').classList.toggle('on', !isCal);
-  $('#tabCal').setAttribute('aria-selected', String(isCal));
-  $('#tabShop').setAttribute('aria-selected', String(!isCal));
-  $('#secCal').hidden = !isCal;
-  $('#secShop').hidden = isCal;
-  if (isCal) cal && cal.updateSize();
-  else if (me) loadShop();
+  const t = { cal: ['#tabCal', '#secCal'], shop: ['#tabShop', '#secShop'], bday: ['#tabBday', '#secBday'] };
+  for (const [k, [b, s]] of Object.entries(t)) {
+    $(b).classList.toggle('on', k === tab);
+    $(b).setAttribute('aria-selected', String(k === tab));
+    $(s).hidden = k !== tab;
+  }
+  if (tab === 'cal') cal && cal.updateSize();
+  else if (tab === 'shop' && me) loadShop();
+  else if (tab === 'bday') renderProximos();
 }
 $('#tabCal').onclick = () => setTab('cal');
 $('#tabShop').onclick = () => setTab('shop');
+$('#tabBday').onclick = () => setTab('bday');
 
 // ---------- Acceso ----------
 $('#toggle').onclick = () => {
@@ -555,7 +559,7 @@ function proximos(n = 3) {
 }
 const cuenta = d => d === 0 ? '¡es hoy!' : d === 1 ? 'mañana' : `faltan ${d} días`;
 function renderProximos() {
-  const l = proximos();
+  const l = proximos(bdays.length);
   $('#nextList').innerHTML = l.length ? l.map(x => {
     const fecha = new Date(x.ts).toLocaleDateString('es', { day: 'numeric', month: 'long', timeZone: 'UTC' });
     return `<li><button type="button" class="nx${x.dias === 0 ? ' hoy' : ''}" data-id="${esc(x.b.id)}">` +
