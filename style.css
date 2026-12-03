@@ -1412,3 +1412,35 @@ select:disabled {
     max-height: 22rem;
     overflow-y: auto
 }
+
+/* Cumpleaños: 3 por fila y, a partir del cuarto, pasan a la línea siguiente */
+#nextList {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch
+}
+
+#nextList > li {
+    display: flex;
+    min-width: 0
+}
+
+.nx {
+    flex-wrap: wrap;
+    row-gap: .3rem
+}
+
+.nx-txt {
+    flex: 1 1 8rem
+}
+
+@media (max-width: 900px) {
+    #nextList {
+        grid-template-columns: repeat(2, minmax(0, 1fr))
+    }
+}
+
+@media (max-width: 560px) {
+    #nextList {
+        grid-template-columns: minmax(0, 1fr)
+    }
+}
