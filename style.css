@@ -1066,3 +1066,106 @@ dialog[open] {
         display: none
     }
 }
+
+
+/* Casillas con muchos eventos: "+N más" y contador en móvil */
+#cal .fc-daygrid-more-link {
+    display: inline-block;
+    margin: 2px 4px 4px;
+    padding: .1rem .55rem;
+    border-radius: 999px;
+    background: var(--sun-l);
+    color: var(--accent);
+    font-size: .8rem;
+    font-weight: 700
+}
+
+#cal .fc-daygrid-more-link:hover {
+    background: #F9DDAE
+}
+
+#cal .cnt {
+    display: none
+}
+
+/* Móvil (vista Mes): sin eventos estirando la casilla, solo cuántos hay */
+#cal.compacto .fc-dayGridMonth-view .fc-daygrid-day-frame {
+    min-height: 4rem;
+    cursor: pointer
+}
+
+#cal.compacto .fc-dayGridMonth-view .fc-daygrid-event-harness,
+#cal.compacto .fc-dayGridMonth-view .fc-daygrid-more-link,
+#cal.compacto .fc-dayGridMonth-view .fc-daygrid-day-bottom {
+    display: none !important
+}
+
+#cal.compacto .fc-dayGridMonth-view .fc-daygrid-day-number {
+    padding: .25rem .35rem;
+    font-size: .9rem
+}
+
+#cal.compacto .fc-dayGridMonth-view .cnt {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    left: 50%;
+    bottom: .35rem;
+    transform: translateX(-50%);
+    min-width: 1.6rem;
+    height: 1.6rem;
+    padding: 0 .4rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: .85rem;
+    font-weight: 800;
+    pointer-events: none
+}
+
+/* Ventana con los eventos del día */
+#ddlg h1 {
+    font-size: 1.35rem
+}
+
+#dList {
+    list-style: none;
+    margin: .8rem 0 0;
+    padding: 0;
+    display: grid;
+    gap: .5rem
+}
+
+.di {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    text-align: left;
+    background: var(--sun-l);
+    color: var(--ink);
+    border-radius: 14px;
+    border-left: 8px solid var(--c);
+    padding: .55rem .8rem
+}
+
+.di:hover {
+    background: #F9DDAE
+}
+
+.di-txt {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.25
+}
+
+.di-txt b {
+    display: block;
+    overflow-wrap: anywhere
+}
+
+.di-txt small {
+    color: var(--muted);
+    font-weight: 600;
+    font-size: .85rem
+}

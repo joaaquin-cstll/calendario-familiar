@@ -127,6 +127,16 @@
   </form>
 </dialog>
 
+<dialog id="ddlg" aria-labelledby="dTitle">
+  <h1 id="dTitle"></h1>
+  <p class="hint" id="dSub"></p>
+  <ul id="dList"></ul>
+  <div class="actions">
+    <button type="button" id="dNew">+ Nuevo evento este día</button>
+    <button type="button" class="sec" id="dClose">Cerrar</button>
+  </div>
+</dialog>
+
 <dialog id="pdlg">
   <h1>Mi perfil</h1>
   <div id="pprev"></div>
@@ -286,6 +296,8 @@ const visible = ev => {
 
 // ---------- Calendario ----------
 const hora24 = { hour: '2-digit', minute: '2-digit', hour12: false };
+const MAX_DIA = 3;                       // eventos visibles por casilla en ordenador; el resto va a "+N más"
+const movil = () => innerWidth < 700;    // en móvil la casilla solo muestra cuántos eventos hay
 function initCal() {
   cal = new FullCalendar.Calendar($('#cal'), {
     locale: 'es', firstDay: 1, height: 'auto',
@@ -296,16 +308,30 @@ function initCal() {
     eventTimeFormat: hora24, slotLabelFormat: hora24,
     slotDuration: '00:30:00', slotLabelInterval: '01:00', scrollTime: '08:00:00',
     nowIndicator: true, expandRows: true,
+    // Casillas con límite: lo que sobra se resume en "+N más" y se ve entero al pulsar
+    dayMaxEvents: movil() ? false : MAX_DIA,
+    moreLinkContent: a => ({ text: `+${a.num} más` }),
+    moreLinkClick: a => { openDay(a.date.toLocaleDateString('sv')); return 'none'; },
+    windowResize: () => {
+      cal.setOption('dayMaxEvents', movil() ? false : MAX_DIA);
+      $('#cal').classList.toggle('compacto', movil());
+      pintaConteo();
+    },
     views: {
       dayGridMonth: { eventDisplay: 'block' },
-      timeGridWeek: { dayHeaderFormat: { weekday: 'short', day: 'numeric' } }
+      timeGridWeek: { dayHeaderFormat: { weekday: 'short', day: 'numeric' }, dayMaxEvents: 2 }
     },
+    eventsSet: () => pintaConteo(),
     // En la semana el calendario tiene altura fija y se desplaza por horas; en mes y lista, a su altura
     datesSet: i => {
       const h = i.view.type === 'timeGridWeek' ? Math.max(480, innerHeight - 280) : 'auto';
       if (cal.getOption('height') !== h) cal.setOption('height', h);
+      requestAnimationFrame(pintaConteo);
     },
-    dateClick: i => openEv(null, i.dateStr.slice(0, 10), i.allDay ? '' : i.dateStr.slice(11, 16)),
+    // En móvil (vista Mes) tocar un día abre su lista; en el resto, tocar un hueco crea un evento
+    dateClick: i => (movil() && i.view.type === 'dayGridMonth')
+      ? openDay(i.dateStr.slice(0, 10))
+      : openEv(null, i.dateStr.slice(0, 10), i.allDay ? '' : i.dateStr.slice(11, 16)),
     eventClick: i => i.event.extendedProps.tipo === 'cumple' ? openBd(i.event.extendedProps) : openEv(i.event),
     // Cada evento muestra la foto (o inicial) y el nombre de quien lo creó
     eventContent: a => {
@@ -335,8 +361,65 @@ function initCal() {
       ok(cache.evs.filter(visible));
     }
   });
+  $('#cal').classList.toggle('compacto', movil());
   cal.render();
 }
+
+// ---------- Contador por día y lista del día ----------
+// Día (AAAA-MM-DD) al que pertenece un evento
+const diaKey = ev => ev.allDay ? ev.startStr.slice(0, 10) : ev.extendedProps.fecha;
+// Pone en cada casilla del mes el número de eventos (solo se ve en móvil, ver style.css)
+function pintaConteo() {
+  if (!cal) return;
+  const n = {};
+  cal.getEvents().forEach(e => { const k = diaKey(e); n[k] = (n[k] || 0) + 1; });
+  document.querySelectorAll('#cal .fc-dayGridMonth-view .fc-daygrid-day[data-date]').forEach(td => {
+    const c = n[td.dataset.date] || 0, frame = td.querySelector('.fc-daygrid-day-frame');
+    let b = td.querySelector('.cnt');
+    if (!c) { b && b.remove(); return; }
+    if (!b && frame) { b = document.createElement('span'); b.className = 'cnt'; frame.appendChild(b); }
+    if (b) { b.textContent = c; b.setAttribute('aria-label', c + (c === 1 ? ' evento' : ' eventos')); }
+  });
+}
+
+const ddlg = $('#ddlg');
+let diaSel = null, diaLista = [];
+function openDay(key) {
+  diaSel = key;
+  // cumpleaños primero, luego los de todo el día y luego por hora
+  const rank = e => e.extendedProps.tipo === 'cumple' ? 0 : e.allDay ? 1 : 2;
+  diaLista = cal.getEvents().filter(e => diaKey(e) === key).sort((a, b) =>
+    rank(a) - rank(b) || String(a.extendedProps.hora_inicio || '').localeCompare(String(b.extendedProps.hora_inicio || '')));
+  const fecha = new Date(key + 'T00:00:00').toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('#dTitle').textContent = fecha.charAt(0).toUpperCase() + fecha.slice(1);
+  const n = diaLista.length;
+  $('#dSub').textContent = (n ? `${n} ${n === 1 ? 'evento' : 'eventos'}` : 'No hay eventos este día')
+    + (filtro.size ? ' · filtrando por persona' : '');
+  $('#dList').innerHTML = diaLista.map((e, i) => {
+    const x = e.extendedProps, c = e.backgroundColor || '#6C757D';
+    let ico, txt, sub;
+    if (x.tipo === 'cumple') {
+      ico = '<span class="av">🎂</span>'; txt = esc(x.nombre);
+      sub = x.edad > 0 ? 'cumple ' + x.edad : 'cumpleaños';
+    } else {
+      const p = profiles[x.user_id], h = x.hora_inicio ? x.hora_inicio.slice(0, 5) + (x.hora_fin ? '–' + x.hora_fin.slice(0, 5) : '') : 'Todo el día';
+      ico = av(p); txt = esc(x.titulo); sub = h + ' · ' + esc(p?.username || '');
+    }
+    return `<li><button type="button" class="di" data-i="${i}" style="--c:${esc(c)};--t:${esc(e.textColor || '#fff')}">` +
+      `${ico}<span class="di-txt"><b>${txt}</b><small>${sub}</small></span></button></li>`;
+  }).join('') || '<li class="hint">Todavía no hay nada apuntado.</li>';
+  ddlg.showModal();
+}
+$('#dList').onclick = e => {
+  const el = e.target.closest('.di'), ev = el && diaLista[+el.dataset.i];
+  if (!ev) return;
+  ddlg.close();
+  ev.extendedProps.tipo === 'cumple' ? openBd(ev.extendedProps) : openEv(ev);
+};
+$('#dNew').onclick = () => { ddlg.close(); openEv(null, diaSel); };
+$('#dClose').onclick = () => ddlg.close();
+// Pulsar fuera de la ventana también la cierra
+ddlg.addEventListener('click', e => { if (e.target === ddlg) ddlg.close(); });
 
 // ---------- Eventos ----------
 $('#new').onclick = () => openEv(null, new Date().toLocaleDateString('sv'));
