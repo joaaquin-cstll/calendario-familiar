@@ -58,6 +58,26 @@
       <button type="button" class="tab" id="tabShop" role="tab" aria-selected="false" aria-controls="secShop">🛒 Lista de la compra <span class="badge" id="shopCount" hidden>0</span></button>
     </nav>
     <div id="secCal" role="tabpanel" aria-labelledby="tabCal">
+      <section id="hoy" aria-labelledby="hoyTitle">
+        <h2 id="hoyTitle">☀️ Hoy en la familia</h2>
+        <div class="hoy-grid">
+          <div class="hoy-col"><h3>Hoy</h3><ul id="hoyHoy"></ul></div>
+          <div class="hoy-col"><h3>Mañana</h3><ul id="hoyManana"></ul></div>
+          <div class="hoy-col hoy-side">
+            <h3>Resumen</h3>
+            <button type="button" class="hoy-chip" id="hoyCumple"></button>
+            <button type="button" class="hoy-chip" id="hoyCompra"></button>
+          </div>
+        </div>
+      </section>
+      <div id="searchBox">
+        <label class="sr" for="q">Buscar eventos</label>
+        <input id="q" type="search" placeholder="🔍 Buscar eventos o cumpleaños…" autocomplete="off" maxlength="60">
+      </div>
+      <section id="busq" aria-live="polite" hidden>
+        <p class="hint" id="busqInfo"></p>
+        <ul id="busqList"></ul>
+      </section>
       <section id="next" aria-labelledby="nextTitle">
         <h2 id="nextTitle">🎂 Próximos cumpleaños</h2>
         <ol id="nextList"></ol>
@@ -98,6 +118,21 @@
       <div><label for="hi">Hora de inicio (opcional)</label><input id="hi" name="hi" type="time"></div>
       <div><label for="hf">Hora de fin (opcional)</label><input id="hf" name="hf" type="time"></div>
     </div>
+    <fieldset id="paraSet">
+      <legend>¿Para quién es?</legend>
+      <div id="paraBox"></div>
+    </fieldset>
+    <label for="aviso">Avisarme (opcional)</label>
+    <select id="aviso" name="aviso">
+      <option value="">Como siempre (el día antes)</option>
+      <option value="30">30 minutos antes</option>
+      <option value="60">1 hora antes</option>
+      <option value="120">2 horas antes</option>
+      <option value="1440">1 día antes</option>
+      <option value="2880">2 días antes</option>
+      <option value="10080">1 semana antes</option>
+    </select>
+    <p class="hint">Se avisa a las personas a las que va dirigido el evento (si tienen los avisos activados en su perfil). Si el evento no tiene hora, se cuenta desde las 09:00.</p>
     <label for="desc">Descripción (opcional)</label>
     <textarea id="desc" name="desc" rows="3" maxlength="500"></textarea>
     <p class="msg" id="ferr" role="alert"></p>
@@ -184,7 +219,10 @@ let shopSub = null;      // suscripción en tiempo real a la lista
 let filtro = new Set();  // personas seleccionadas en la leyenda (vacío = ver todos)
 let cache = null;        // eventos ya descargados del rango que se está viendo
 // Vuelve a pintar el calendario; con red = true (por defecto) también vuelve a pedir los datos
-const refresh = (red = true) => { if (red) cache = null; cal && cal.refetchEvents(); };
+const refresh = (red = true) => {
+  if (red) { cache = null; loadHoy(); if ($('#q').value.trim().length > 1) buscar(); }
+  cal && cal.refetchEvents();
+};
 
 // Cambio entre Calendario y Lista de la compra
 function setTab(tab) {
@@ -251,6 +289,7 @@ async function start() {
   }
   me = session.user.id;
   await Promise.all([loadProfiles(), loadBdays(), loadShop()]);
+  loadHoy();
   if (!shopSub) {
     shopSub = db.channel('compra-live')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'compra' }, () => loadShop())
@@ -294,7 +333,9 @@ const visible = ev => {
   if (!filtro.size) return true;
   const x = ev.extendedProps;
   if (x.tipo === 'cumple') return [...filtro].some(id => profiles[id] && clean(profiles[id].username || '') === clean(x.nombre || ''));
-  return filtro.has(String(x.user_id));
+  if (x.para_todos) return true;   // "Toda la familia" sale con cualquier filtro
+  const dest = Array.isArray(x.para) && x.para.length ? x.para : [x.user_id];   // eventos antiguos: solo quien los creó
+  return dest.some(id => filtro.has(String(id)));
 };
 
 // ---------- Calendario ----------
@@ -337,7 +378,7 @@ function initCal() {
     eventContent: a => {
       const e = a.event.extendedProps, p = profiles[e.user_id];
       if (e.tipo === 'cumple') return { html: `<div class="ev"><span class="av">🎂</span><span><b>${esc(e.nombre)}</b><small>${e.edad > 0 ? 'cumple ' + e.edad : 'cumpleaños'}</small></span></div>` };
-      return { html: `<div class="ev">${av(p)}<span>${a.timeText ? esc(a.timeText) + ' ' : ''}<b>${esc(e.titulo)}</b><small>${esc(p?.username || '')}</small></span></div>` };
+      return { html: `<div class="ev">${av(p)}<span>${a.timeText ? esc(a.timeText) + ' ' : ''}<b>${esc(e.titulo)}</b><small>${esc(p?.username || '')}${paraTxt(e) ? ' → ' + esc(paraTxt(e)) : ''}</small></span></div>` };
     },
     events: async (i, ok, fail) => {
       const key = i.startStr + '|' + i.endStr;
@@ -411,7 +452,7 @@ function openDay(key) {
       sub = x.edad > 0 ? 'cumple ' + x.edad : 'cumpleaños';
     } else {
       const p = profiles[x.user_id], h = x.hora_inicio ? x.hora_inicio.slice(0, 5) + (x.hora_fin ? '–' + x.hora_fin.slice(0, 5) : '') : 'Todo el día';
-      ico = av(p); txt = esc(x.titulo); sub = h + ' · ' + esc(p?.username || '');
+      ico = av(p); txt = esc(x.titulo); sub = h + ' · ' + esc(p?.username || '') + (paraTxt(x) ? ' → ' + esc(paraTxt(x)) : '');
     }
     return `<li><button type="button" class="di" data-i="${i}" style="--c:${esc(c)};--t:${esc(e.textColor || '#fff')}">` +
       `${ico}<span class="di-txt"><b>${txt}</b><small>${sub}</small></span></button></li>`;
@@ -442,11 +483,14 @@ function openEv(ev, date, time) {
   f.hi.value = ((ev ? e.hora_inicio : time) || '').slice(0, 5);  // al pulsar una hora de la semana, se rellena sola
   f.hf.value = (e.hora_fin || '').slice(0, 5);
   f.desc.value = e.descripcion || '';
+  f.aviso.value = e.aviso_min == null ? '' : String(e.aviso_min);
+  renderPara(e);
   [...f.elements].forEach(x => { if (x.name) x.disabled = !mine; });
+  syncPara();
   $('#save').hidden = !mine;
   $('#del').hidden = !(ev && mine);
   $('#ferr').textContent = '';
-  $('#by').innerHTML = ev ? `${av(profiles[e.user_id])} Creado por <b>${esc(profiles[e.user_id]?.username || 'alguien de la familia')}</b>` : '';
+  $('#by').innerHTML = ev ? `${av(profiles[e.user_id])} Creado por <b>${esc(profiles[e.user_id]?.username || 'alguien de la familia')}</b>${paraTxt(e) ? ' · para <b>' + esc(paraTxt(e)) + '</b>' : ''}` : '';
   $('#dlgTitle').textContent = !ev ? 'Nuevo evento' : mine ? 'Editar evento' : 'Evento';
   dlg.showModal();
 }
@@ -457,7 +501,10 @@ f.onsubmit = async e => {
   const v = {
     titulo: f.titulo.value.trim(), fecha: f.fecha.value,
     hora_inicio: f.hi.value || null, hora_fin: f.hf.value || null,
-    descripcion: f.desc.value.trim() || null
+    descripcion: f.desc.value.trim() || null,
+    aviso_min: f.aviso.value === '' ? null : Number(f.aviso.value),
+    aviso_enviado: false,          // si cambias fecha, hora o aviso, el aviso personalizado se vuelve a programar
+    ...paraForm()
   };
   if (!v.titulo) return err('Escribe un título.');
   if (v.hora_fin && !v.hora_inicio) return err('Si pones hora de fin, pon también la de inicio.');
@@ -479,6 +526,7 @@ async function loadBdays() {
   const { data, error } = await db.from('cumpleanos').select('*');
   if (!error) bdays = data || [];
   renderProximos();
+  renderHoy();
 }
 // El 29 de febrero se celebra el 28 en los años que no son bisiestos
 const bisiesto = y => y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
@@ -522,7 +570,7 @@ $('#nextList').onclick = e => {
   if (b) openBd(b);
 };
 // Si la app se queda abierta de un día para otro, se actualiza la cuenta atrás y la lista al volver a ella
-document.addEventListener('visibilitychange', () => { if (!document.hidden && me) { renderProximos(); loadShop(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && me) { renderProximos(); loadShop(); loadHoy(); } });
 
 const bf = $('#bf'), bdlg = $('#bdlg');
 let bcur = null;
@@ -573,6 +621,7 @@ function renderShop() {
   const done = shopItems.length - pending;
   $('#shopCount').textContent = pending;
   $('#shopCount').hidden = pending === 0;
+  renderHoy();
   $('#shopClearDone').hidden = done === 0;
   const sorted = [...shopItems].sort((a, b) => Number(!!a.comprado) - Number(!!b.comprado)
     || (typeof b.id === 'number' ? b.id - a.id : String(b.created_at || b.id).localeCompare(String(a.created_at || a.id))));
@@ -640,6 +689,113 @@ $('#shopClearDone').onclick = async () => {
   $('#shopErr').textContent = '';
   shopItems = shopItems.filter(x => !x.comprado);
   renderShop();
+};
+
+// ---------- Para quién es cada evento ----------
+// Texto "para quién": vacío si solo es para quien lo creó (así no se repite su nombre)
+const paraTxt = e => {
+  if (e.para_todos) return 'Toda la familia';
+  const ids = Array.isArray(e.para) ? e.para : [];
+  if (!ids.length || (ids.length === 1 && ids[0] === e.user_id)) return '';
+  const n = ids.map(id => profiles[id]?.username).filter(Boolean);
+  return n.length > 2 ? `${n[0]}, ${n[1]} +${n.length - 2}` : n.join(', ');
+};
+function renderPara(e) {
+  const sel = e.para_todos ? [] : (Array.isArray(e.para) && e.para.length ? e.para : [e.user_id || me]);
+  $('#paraBox').innerHTML =
+    `<label class="chk"><input type="checkbox" name="para_todos" id="paraTodos"${e.para_todos ? ' checked' : ''}> 👨‍👩‍👧 Toda la familia</label>` +
+    Object.values(profiles).map(p =>
+      `<label class="chk"><input type="checkbox" name="para" value="${esc(p.id)}"${sel.includes(p.id) ? ' checked' : ''}> ${av(p)} ${esc(p.username)}</label>`).join('');
+}
+// Con "Toda la familia" marcado, las personas sueltas se desactivan; en eventos de otros todo es solo lectura
+function syncPara() {
+  const t = $('#paraTodos');
+  if (!t) return;
+  const bloqueado = f.titulo.disabled;
+  document.querySelectorAll('#paraBox input[name=para]').forEach(x => x.disabled = bloqueado || t.checked);
+}
+$('#paraBox').onchange = e => { if (e.target.id === 'paraTodos') syncPara(); };
+function paraForm() {
+  const todos = $('#paraTodos').checked;
+  let para = todos ? [] : [...document.querySelectorAll('#paraBox input[name=para]:checked')].map(x => x.value);
+  if (!todos && !para.length) para = [me];   // si no marcas a nadie, es para ti
+  return { para, para_todos: todos };
+}
+
+// ---------- Widget "Hoy" ----------
+let hoyEvs = [];
+const isoDia = d => d.toLocaleDateString('sv');
+async function loadHoy() {
+  if (!me) return;
+  const h = new Date(), m = new Date();
+  m.setDate(m.getDate() + 1);
+  const { data, error } = await db.from('eventos').select('*')
+    .gte('fecha', isoDia(h)).lte('fecha', isoDia(m))
+    .order('hora_inicio', { ascending: true, nullsFirst: true });
+  if (error) return;
+  hoyEvs = data || [];
+  if (hoyEvs.some(e => !profiles[e.user_id])) await loadProfiles();
+  renderHoy();
+}
+function renderHoy() {
+  if (!me) return;
+  const hoy = isoDia(new Date()), m = new Date();
+  m.setDate(m.getDate() + 1);
+  const li = e => {
+    const p = profiles[e.user_id], h = e.hora_inicio ? e.hora_inicio.slice(0, 5) : 'Todo el día', pt = paraTxt(e);
+    return `<li><button type="button" class="hoy-ev" data-id="${esc(e.id)}" style="--c:${esc(p?.color || '#6C757D')}">` +
+      `<span class="hoy-h">${h}</span><span class="hoy-t"><b>${esc(e.titulo)}</b>` +
+      `<small>${esc(p?.username || '')}${pt ? ' → ' + esc(pt) : ''}</small></span></button></li>`;
+  };
+  const lista = d => { const l = hoyEvs.filter(e => e.fecha === d); return l.length ? l.map(li).join('') : '<li class="hoy-vacio">Nada apuntado</li>'; };
+  $('#hoyHoy').innerHTML = lista(hoy);
+  $('#hoyManana').innerHTML = lista(isoDia(m));
+  const c = proximos(1)[0];
+  $('#hoyCumple').innerHTML = c ? `🎂 <b>${esc(c.b.nombre)}</b> · ${cuenta(c.dias)}` : '🎂 Sin cumpleaños apuntados';
+  $('#hoyCumple').dataset.id = c ? c.b.id : '';
+  const n = shopItems.filter(x => !x.comprado).length;
+  $('#hoyCompra').innerHTML = n ? `🛒 <b>${n}</b> ${n === 1 ? 'cosa' : 'cosas'} por comprar` : '🛒 Lista de la compra al día';
+}
+$('#hoy').onclick = e => {
+  const ev = e.target.closest('.hoy-ev');
+  if (ev) { const x = hoyEvs.find(r => String(r.id) === ev.dataset.id); return x && openEv({ extendedProps: x }); }
+  if (e.target.closest('#hoyCompra')) return setTab('shop');
+  const c = e.target.closest('#hoyCumple');
+  if (c && c.dataset.id) { const b = bdays.find(b => String(b.id) === c.dataset.id); b && openBd(b); }
+};
+
+// ---------- Buscador (todo el historial) ----------
+let busqN = 0, busqRows = [], busqT = null;
+const nz = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const fmtF = d => new Date(d + 'T00:00:00').toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' });
+async function buscar() {
+  const raw = $('#q').value.trim(), n = ++busqN, box = $('#busq');
+  if (raw.length < 2) { box.hidden = true; busqRows = []; return; }
+  const s = raw.replace(/[,()*%_\\"]/g, ' ').trim();   // caracteres que romperían el filtro
+  const { data, error } = await db.from('eventos').select('*')
+    .or(`titulo.ilike.*${s}*,descripcion.ilike.*${s}*`)
+    .order('fecha', { ascending: false }).limit(40);
+  if (n !== busqN) return;   // ya hay una búsqueda más reciente
+  box.hidden = false;
+  if (error) { $('#busqInfo').textContent = 'No se pudo buscar: ' + error.message; $('#busqList').innerHTML = ''; return; }
+  if (data.some(e => !profiles[e.user_id])) await loadProfiles();
+  busqRows = [...bdays.filter(b => nz(b.nombre).includes(nz(raw))).map(b => ({ ...b, tipo: 'cumple' })), ...data];
+  const t = busqRows.length;
+  $('#busqInfo').textContent = t ? `${t}${data.length === 40 ? '+' : ''} ${t === 1 ? 'resultado' : 'resultados'} para «${raw}»` : `No hay nada que coincida con «${raw}».`;
+  $('#busqList').innerHTML = busqRows.map((x, i) => {
+    if (x.tipo === 'cumple') return `<li><button type="button" class="di" data-i="${i}" style="--c:#F3C262"><span class="av">🎂</span>` +
+      `<span class="di-txt"><b>${esc(x.nombre)}</b><small>Cumpleaños · ${x.dia}/${x.mes}</small></span></button></li>`;
+    const p = profiles[x.user_id], h = x.hora_inicio ? x.hora_inicio.slice(0, 5) : 'Todo el día';
+    return `<li><button type="button" class="di" data-i="${i}" style="--c:${esc(p?.color || '#6C757D')}">${av(p)}` +
+      `<span class="di-txt"><b>${esc(x.titulo)}</b><small>${fmtF(x.fecha)} · ${h} · ${esc(p?.username || '')}</small></span></button></li>`;
+  }).join('');
+}
+$('#q').addEventListener('input', () => { clearTimeout(busqT); busqT = setTimeout(buscar, 300); });
+$('#q').addEventListener('search', buscar);   // la "x" del campo
+$('#busqList').onclick = e => {
+  const el = e.target.closest('.di'), x = el && busqRows[+el.dataset.i];
+  if (!x) return;
+  x.tipo === 'cumple' ? openBd(x) : openEv({ extendedProps: x });
 };
 
 // ---------- Mi perfil (color y foto) ----------

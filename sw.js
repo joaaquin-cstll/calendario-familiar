@@ -2,7 +2,7 @@
 // Guarda la "carcasa" de la app para que se abra al instante (y sin conexión).
 // Los datos (eventos, perfiles...) van SIEMPRE a Supabase por la red: no se guardan aquí.
 // Si cambias algún archivo de la app, sube el número de VERSION.
-const VERSION = 'calendario-v9';
+const VERSION = 'calendario-v10';
 
 const LOCAL = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
@@ -72,7 +72,7 @@ self.addEventListener('push', e => {
     body: d.body || '',
     icon: 'img/icon-192.png',
     badge: 'img/favicon.png',
-    tag: 'aviso-diario',
+    tag: d.tag || 'aviso-diario',
     data: { url: d.url || './' }
   }));
 });
