@@ -145,6 +145,9 @@
   <label for="pfile">Foto de perfil (opcional)</label>
   <input id="pfile" type="file" accept="image/*">
   <button type="button" class="sec small" id="prem">Quitar mi foto</button>
+  <label for="pushBtn">Avisos de eventos</label>
+  <p class="hint" id="pushInfo"></p>
+  <button type="button" class="sec small" id="pushBtn">🔔 Activar avisos en este dispositivo</button>
   <p class="msg" id="perr" role="alert"></p>
   <div class="actions">
     <button type="button" id="psave">Guardar</button>
@@ -646,6 +649,7 @@ $('#who').onclick = () => {
   $('#pfile').value = '';
   $('#perr').textContent = '';
   $('#prem').hidden = !profiles[me]?.avatar_url;
+  pushRender();
   pdlg.showModal();
 };
 $('#pcancel').onclick = () => pdlg.close();
@@ -683,6 +687,49 @@ $('#prem').onclick = async () => {
   if (error) return $('#perr').textContent = 'No se pudo quitar la foto: ' + error.message;
   $('#pfile').value = '';
   pdlg.close(); await loadProfiles(); refresh(); renderShop();
+};
+
+// ---------- Avisos push (el día antes de cada evento, desde las 11:00) ----------
+// Clave pública VAPID: la generas una sola vez (ver instrucciones) y la pegas aquí. La privada NUNCA va en este archivo.
+const VAPID_PUBLIC = 'BNmc6789cUY4SW-cJoRR-xw58Nc59CyA_SYn-iTTQTSDqm81ADkf77CMguhbmGLUKscv6QRTRB7CJqVa7CePprU';
+const pushOk = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const b64u = s => Uint8Array.from(atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const pushSub = async () => pushOk ? (await navigator.serviceWorker.ready).pushManager.getSubscription() : null;
+async function pushRender() {
+  const b = $('#pushBtn'), m = $('#pushInfo');
+  if (!pushOk) {
+    b.hidden = true;
+    m.textContent = 'Este navegador no admite avisos. En iPhone, instala primero la app en la pantalla de inicio (Compartir → Añadir a pantalla de inicio).';
+    return;
+  }
+  const sub = await pushSub().catch(() => null);
+  b.hidden = false;
+  b.textContent = sub ? '🔕 Desactivar avisos en este dispositivo' : '🔔 Activar avisos en este dispositivo';
+  m.textContent = Notification.permission === 'denied'
+    ? 'Los avisos están bloqueados en el navegador: actívalos en los ajustes del sitio.'
+    : 'Te avisaremos el día antes de cada evento, a partir de las 11:00.';
+}
+$('#pushBtn').onclick = async () => {
+  const b = $('#pushBtn'), err = t => $('#pushInfo').textContent = t;
+  b.disabled = true;
+  try {
+    const old = await pushSub();
+    if (old) {
+      await db.from('push_subs').delete().eq('endpoint', old.endpoint);
+      await old.unsubscribe();
+    } else {
+      if (VAPID_PUBLIC.startsWith('PEGA')) return err('Falta pegar la clave pública VAPID en index.html.');
+      if (await Notification.requestPermission() !== 'granted') return err('No has dado permiso para mostrar avisos.');
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUBLIC) });
+      const j = sub.toJSON();
+      const { error } = await db.from('push_subs').upsert(
+        { user_id: me, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: 'endpoint' });
+      if (error) { await sub.unsubscribe(); throw error; }
+    }
+    await pushRender();
+  } catch (x) { err('No se pudo cambiar: ' + (x.message || x)); }
+  finally { b.disabled = false; }
 };
 
 // ---------- App instalable (PWA) ----------

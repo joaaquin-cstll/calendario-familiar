@@ -2,7 +2,7 @@
 // Guarda la "carcasa" de la app para que se abra al instante (y sin conexión).
 // Los datos (eventos, perfiles...) van SIEMPRE a Supabase por la red: no se guardan aquí.
 // Si cambias algún archivo de la app, sube el número de VERSION.
-const VERSION = 'calendario-v8';
+const VERSION = 'calendario-v9';
 
 const LOCAL = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
@@ -62,4 +62,25 @@ self.addEventListener('fetch', e => {
   if (u.origin === location.origin) e.respondWith(networkFirst(r));
   else if (CDN_HOSTS.includes(u.hostname)) e.respondWith(cacheFirst(r));
   // Cualquier otra cosa (Supabase, fotos de perfil...) va directa a la red.
+});
+
+// Avisos push: llegan desde el servidor (Supabase) aunque la app esté cerrada.
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data.json(); } catch {}
+  e.waitUntil(self.registration.showNotification(d.title || 'Calendario familiar', {
+    body: d.body || '',
+    icon: 'img/icon-192.png',
+    badge: 'img/favicon.png',
+    tag: 'aviso-diario',
+    data: { url: d.url || './' }
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const abiertas = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of abiertas) if ('focus' in c) return c.focus();
+    return clients.openWindow((e.notification.data && e.notification.data.url) || './');
+  })());
 });
