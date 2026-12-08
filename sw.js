@@ -2,7 +2,7 @@
 // Guarda la "carcasa" de la app para que se abra al instante (y sin conexión).
 // Los datos (eventos, perfiles...) van SIEMPRE a Supabase por la red: no se guardan aquí.
 // Si cambias algún archivo de la app, sube el número de VERSION.
-const VERSION = 'calendario-v10';
+const VERSION = 'calendario-v11';
 
 const LOCAL = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
