@@ -1446,6 +1446,26 @@ select:disabled {
 }
 
 /* Apartado GranadaFC (solo visible para joaquin) */
+.granada-ico {
+    width: 1.15em;
+    height: 1.15em;
+    object-fit: contain;
+    vertical-align: -0.2em;
+    flex: none
+}
+
+.granada-ico.lg {
+    width: 1.35em;
+    height: 1.35em
+}
+
+.av.granada-av {
+    object-fit: contain;
+    background: transparent;
+    border-radius: 0;
+    border: 0
+}
+
 .granada-card {
     border-left-color: #A61B2B
 }

@@ -57,7 +57,7 @@
       <button type="button" class="tab on" id="tabCal" role="tab" aria-selected="true" aria-controls="secCal">📅 Calendario</button>
       <button type="button" class="tab" id="tabShop" role="tab" aria-selected="false" aria-controls="secShop">🛒 Compra <span class="badge" id="shopCount" hidden>0</span></button>
       <button type="button" class="tab" id="tabBday" role="tab" aria-selected="false" aria-controls="secBday">🎂 Cumpleaños</button>
-      <button type="button" class="tab" id="tabGranada" role="tab" aria-selected="false" aria-controls="secGranada" hidden>⚽ GranadaFC</button>
+      <button type="button" class="tab" id="tabGranada" role="tab" aria-selected="false" aria-controls="secGranada" hidden><img class="granada-ico" src="img/granada-logo.png" alt=""> GranadaFC</button>
     </nav>
     <div id="secCal" role="tabpanel" aria-labelledby="tabCal">
       <section id="hoy" aria-labelledby="hoyTitle">
@@ -111,7 +111,7 @@
       <div class="shop-card granada-card">
         <div class="shop-head">
           <div>
-            <h2>⚽ Granada CF — Partidos y horarios</h2>
+            <h2><img class="granada-ico lg" src="img/granada-logo.png" alt=""> Granada CF — Partidos y horarios</h2>
             <p class="hint" id="granadaSub">LaLiga Hypermotion y Copa del Rey</p>
           </div>
           <button type="button" class="sec small" id="granadaRefresh">🔄 Actualizar</button>
@@ -434,7 +434,7 @@ function initCal() {
       if (e.tipo === 'cumple') return { html: `<div class="ev"><span class="av">🎂</span><span><b>${esc(e.nombre)}</b><small>${e.edad > 0 ? 'cumple ' + e.edad : 'cumpleaños'}</small></span></div>` };
       if (e.tipo === 'granada') {
         const res = e.completed ? ` · ${esc(e.home.score)}-${esc(e.away.score)}` : !e.timeValid ? ' · Hora por confirmar' : '';
-        return { html: `<div class="ev"><span class="av">⚽</span><span>${a.timeText ? esc(a.timeText) + ' ' : ''}<b>${esc(e.titulo)}</b><small>${esc(e.comp)}${res}</small></span></div>` };
+        return { html: `<div class="ev"><img class="av granada-av" src="img/granada-logo.png" alt=""><span>${a.timeText ? esc(a.timeText) + ' ' : ''}<b>${esc(e.titulo)}</b><small>${esc(e.comp)}${res}</small></span></div>` };
       }
       return { html: `<div class="ev">${av(p)}<span>${a.timeText ? esc(a.timeText) + ' ' : ''}<b>${esc(e.titulo)}</b><small>${esc(p?.username || '')}${paraTxt(e) ? ' → ' + esc(paraTxt(e)) : ''}</small></span></div>` };
     },
@@ -510,7 +510,7 @@ function openDay(key) {
       ico = '<span class="av">🎂</span>'; txt = esc(x.nombre);
       sub = x.edad > 0 ? 'cumple ' + x.edad : 'cumpleaños';
     } else if (x.tipo === 'granada') {
-      ico = '<span class="av">⚽</span>'; txt = esc(x.titulo);
+      ico = '<img class="av granada-av" src="img/granada-logo.png" alt="">'; txt = esc(x.titulo);
       const h = x.hora || 'Hora por confirmar';
       const res = x.completed ? ` · ${esc(x.home.score)}-${esc(x.away.score)}` : '';
       sub = h + ' · ' + esc(x.comp) + res + (x.venue ? ' · ' + esc(x.venue) : '');
@@ -811,7 +811,7 @@ function renderHoy() {
   const li = e => {
     if (e.tipo === 'granada') {
       return `<li><button type="button" class="hoy-ev" data-gid="${esc(e.id)}" style="--c:#A61B2B">` +
-        `<span class="hoy-h">${esc(e.hora || 'Por conf.')}</span><span class="hoy-t"><b>⚽ ${esc(e.titulo)}</b>` +
+        `<span class="hoy-h">${esc(e.hora || 'Por conf.')}</span><span class="hoy-t"><b><img class="granada-ico" src="img/granada-logo.png" alt=""> ${esc(e.titulo)}</b>` +
         `<small>${esc(e.comp)}${e.venue ? ' · ' + esc(e.venue) : ''}</small></span></button></li>`;
     }
     const p = profiles[e.user_id], h = e.hora_inicio ? e.hora_inicio.slice(0, 5) : 'Todo el día', pt = paraTxt(e);
@@ -1117,7 +1117,7 @@ function renderGranada() {
 }
 
 function openGranadaEv(m) {
-  $('#gTitle').textContent = `⚽ ${m.home.name} vs ${m.away.name}`;
+  $('#gTitle').innerHTML = `<img class="granada-ico lg" src="img/granada-logo.png" alt=""> ${esc(m.home.name)} vs ${esc(m.away.name)}`;
   $('#gComp').textContent = m.comp;
   const fFull = new Date(m.fecha + 'T00:00:00').toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const scoreHtml = (m.completed || m.state === 'in')
